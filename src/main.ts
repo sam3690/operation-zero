@@ -124,7 +124,7 @@ const hud = {
 
 const renderState = (phase: string, title: string, hint: string) => {
     hud.phase.textContent = phase.toUpperCase();
-    hud.card.hidden = phase === 'playing';
+    hud.card.hidden = phase === 'LIVE';
     hud.title.textContent = title;
     hud.hint.textContent = hint;
 };
