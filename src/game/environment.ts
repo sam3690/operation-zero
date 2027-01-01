@@ -42,11 +42,11 @@ function box(
     // static body in the active rigidbody system with its final hierarchy.
     parent.addChild(entity);
     if (collidable) {
-        // The entity scale already scales the default unit-box collider.
-        // Keep local half-extents at 0.5 to avoid applying dimensions twice.
+        // PlayCanvas primitive collision shapes do not inherit entity scale.
+        // Define half-extents explicitly to match the visible box dimensions.
         entity.addComponent('collision', {
             type: 'box',
-            halfExtents: new Vec3(0.5, 0.5, 0.5)
+            halfExtents: new Vec3(size.x / 2, size.y / 2, size.z / 2)
         });
         entity.addComponent('rigidbody', { type: 'static' });
     }
