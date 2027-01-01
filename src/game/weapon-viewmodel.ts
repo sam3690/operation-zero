@@ -23,6 +23,8 @@ export class WeaponViewModel {
         this.root = container.instantiateRenderEntity();
         this.root.name = 'K74A first-person weapon';
         this.root.setLocalPosition(0.34, -0.32, -0.62);
+        // The K74A asset's barrel runs along local +X; align it with camera forward (-Z).
+        this.root.setLocalEulerAngles(0, 90, 0);
         this.root.setLocalScale(1, 1, 1);
         camera.addChild(this.root);
 
