@@ -113,16 +113,25 @@ export class WeaponViewModel {
 
         let meshCount = 0;
         this.walk(root, (entity) => {
-            if (!entity.name.startsWith('Magazine ·')) return;
-            if (entity.render) meshCount++;
-            if (entity.model) meshCount++;
+            const isMagazineMesh = entity.name.startsWith('Magazine ·');
+            // Critical: each prop is a full GLB instance. Disable every
+            // non-magazine mesh so these props cannot render duplicate rifles.
+            if (entity.render) {
+                entity.render.enabled = isMagazineMesh;
+                if (isMagazineMesh) meshCount++;
+            }
+            if (entity.model) {
+                entity.model.enabled = isMagazineMesh;
+                if (isMagazineMesh) meshCount++;
+            }
         });
         if (meshCount === 0) throw new Error('K74A GLB magazine mesh nodes were not found.');
 
         return {
             root,
             baseRootPosition: root.getLocalPosition().clone(),
-            visible: false
+            visible: false,
+            loaded: true
         };
     }
 
@@ -180,25 +189,20 @@ export class WeaponViewModel {
 
     private setMagazineVisible(magazine: MagazineProp, visible: boolean): void {
         magazine.visible = visible;
-        this.setMagazineMeshesVisible(magazine.root, visible);
-    }
-
-    private setMagazineLoaded(magazine: MagazineProp, loaded: boolean): void {
         this.walk(magazine.root, (entity) => {
             if (!entity.name.startsWith('Magazine ·')) return;
-            const isCartridgeMesh = entity.name === 'Magazine · cartridges';
-            if (isCartridgeMesh) {
-                if (entity.render) entity.render.enabled = loaded && magazine.visible;
-                if (entity.model) entity.model.enabled = loaded && magazine.visible;
-            }
+            const enabled = visible && (magazine.loaded || entity.name !== 'Magazine · cartridges');
+            if (entity.render) entity.render.enabled = enabled;
+            if (entity.model) entity.model.enabled = enabled;
         });
     }
 
-    private setMagazineMeshesVisible(root: Entity, visible: boolean): void {
-        this.walk(root, (entity) => {
-            if (!entity.name.startsWith('Magazine ·')) return;
-            if (entity.render) entity.render.enabled = visible;
-            if (entity.model) entity.model.enabled = visible;
+    private setMagazineLoaded(magazine: MagazineProp, loaded: boolean): void {
+        magazine.loaded = loaded;
+        this.walk(magazine.root, (entity) => {
+            if (entity.name !== 'Magazine · cartridges') return;
+            if (entity.render) entity.render.enabled = loaded && magazine.visible;
+            if (entity.model) entity.model.enabled = loaded && magazine.visible;
         });
     }
 
@@ -235,6 +239,7 @@ type MagazineProp = {
     root: Entity;
     baseRootPosition: Vec3;
     visible: boolean;
+    loaded: boolean;
 };
 
 function clamp(value: number): number {
