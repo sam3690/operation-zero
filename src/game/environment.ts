@@ -38,6 +38,9 @@ function box(
     entity.addComponent('render', { type: 'box', material: surface });
     entity.setLocalScale(size);
     entity.setLocalPosition(position);
+    // Attach before creating physics components so PlayCanvas registers each
+    // static body in the active rigidbody system with its final hierarchy.
+    parent.addChild(entity);
     if (collidable) {
         // The entity scale already scales the default unit-box collider.
         // Keep local half-extents at 0.5 to avoid applying dimensions twice.
@@ -47,7 +50,6 @@ function box(
         });
         entity.addComponent('rigidbody', { type: 'static' });
     }
-    parent.addChild(entity);
     return entity;
 }
 
