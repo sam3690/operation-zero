@@ -1,4 +1,5 @@
-import { Vec3, type Asset, type Entity } from 'playcanvas';
+import type { Asset, Entity } from 'playcanvas';
+import { Vec3 } from 'playcanvas';
 
 import { CombatTarget } from './combat';
 
