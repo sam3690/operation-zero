@@ -38,9 +38,11 @@ function box(
     entity.setLocalScale(size);
     entity.setLocalPosition(position);
     if (collidable) {
+        // The entity scale already scales the default unit-box collider.
+        // Keep local half-extents at 0.5 to avoid applying dimensions twice.
         entity.addComponent('collision', {
             type: 'box',
-            halfExtents: new Vec3(size.x * 0.5, size.y * 0.5, size.z * 0.5)
+            halfExtents: new Vec3(0.5, 0.5, 0.5)
         });
         entity.addComponent('rigidbody', { type: 'static' });
     }
