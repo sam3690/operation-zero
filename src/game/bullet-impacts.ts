@@ -5,6 +5,7 @@ type Spark = {
     velocity: Vec3;
     life: number;
     maxLife: number;
+    kind: 'flash' | 'spark';
 };
 
 /**
@@ -32,7 +33,8 @@ export class BulletImpacts {
             entity: center,
             velocity: normal.clone().mulScalar(0.15),
             life: 0.075,
-            maxLife: 0.075
+            maxLife: 0.075,
+            kind: 'flash'
         });
 
         for (let i = 0; i < 6; i++) {
@@ -51,7 +53,8 @@ export class BulletImpacts {
                 entity: spark,
                 velocity: direction.mulScalar(1.2 + Math.random() * 2.2),
                 life: 0.16 + Math.random() * 0.12,
-                maxLife: 0.28
+                maxLife: 0.28,
+                kind: 'spark'
             });
         }
     }
@@ -71,7 +74,11 @@ export class BulletImpacts {
             spark.velocity.y -= 5.5 * dt;
             spark.entity.setPosition(position);
             const fade = Math.max(0.12, spark.life / spark.maxLife);
-            spark.entity.setLocalScale(0.012 * fade, 0.012 * fade, 0.055 * fade);
+            if (spark.kind === 'flash') {
+                spark.entity.setLocalScale(0.095 * fade, 0.095 * fade, 0.095 * fade);
+            } else {
+                spark.entity.setLocalScale(0.012 * fade, 0.012 * fade, 0.055 * fade);
+            }
         }
     }
 
