@@ -6,11 +6,11 @@ import {
 } from 'playcanvas';
 import { ProceduralSky } from 'playcanvas/scripts/esm/sky/procedural-sky.mjs';
 
+import { WeaponAudio } from './game/audio';
+import { BulletImpacts } from './game/bullet-impacts';
 import { CombatSystem } from './game/combat';
 import { createEnvironment } from './game/environment';
 import { createPlayerRig } from './game/player';
-import { WeaponAudio } from './game/audio';
-import { BulletImpacts } from './game/bullet-impacts';
 import { GameState } from './game/state';
 import { DEFAULT_WEAPON, WeaponSystem } from './game/weapon';
 import './game.css';
