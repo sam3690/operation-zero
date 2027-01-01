@@ -153,7 +153,7 @@ const unsubscribeState = gameState.subscribe(({ phase, mission }) => {
 });
 const unsubscribeWeapon = weapon.subscribe(({ name, magazine, reserve, reloading }) => {
     hud.weapon.textContent = name;
-    hud.ammo.textContent = reloading ? 'RELOADING' : `${String(magazine).padStart(2, '0')} / ${String(reserve).padStart(3, '0')}`;
+    hud.ammo.textContent = reloading && magazine === 0 ? 'RELOADING' : `${String(magazine).padStart(2, '0')} / ${String(reserve).padStart(3, '0')}`;
 });
 
 let wasLocked = false;
@@ -250,7 +250,7 @@ const onKeyDown = (event: KeyboardEvent) => {
     if (event.code === 'KeyR' && !event.repeat) {
         const emptyMagazine = weapon.snapshot().magazine === 0;
         const reloadDurationMs = weaponViewModel.reloadDurationMs(emptyMagazine);
-        if (weapon.reload(reloadDurationMs)) {
+        if (weapon.reload(reloadDurationMs, 2220)) {
             weaponAudio.playReload();
             weaponViewModel.reload(emptyMagazine);
         }
