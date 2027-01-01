@@ -96,29 +96,55 @@ export function createEnvironment(parent: Entity): EnvironmentInstance {
     box(root, 'south-perimeter', new Vec3(18, 3.6, 0.35), new Vec3(0, 1.6, 22), wall);
     box(root, 'north-perimeter', new Vec3(18, 3.6, 0.35), new Vec3(0, 1.6, -42), wall);
 
-    // Offset bulkheads force alternating left/right entries instead of a
-    // straight central corridor. Each opening is four metres wide.
+    // Each bulkhead has three routes: a broad central approach and two
+    // narrower wing passages. Alternating central cover prevents one long,
+    // dominant sightline while the side passages enable defender rotations.
     const bulkheads = [
-        { z: 7, opening: -4 },
-        { z: -7, opening: 4 },
-        { z: -21, opening: -4 },
-        { z: -34, opening: 4 }
+        { z: 7, center: -1.8 },
+        { z: -7, center: 1.8 },
+        { z: -21, center: -1.8 },
+        { z: -34, center: 1.8 }
     ];
     for (const [index, bulkhead] of bulkheads.entries()) {
-        const leftEdge = bulkhead.opening - 2;
-        const rightEdge = bulkhead.opening + 2;
-        const leftWidth = leftEdge + 9;
-        const rightWidth = 9 - rightEdge;
-        if (leftWidth > 0.2) {
-            box(root, `bulkhead-${index}-left`, new Vec3(leftWidth, 3.2, 0.3),
-                new Vec3(-9 + leftWidth / 2, 1.4, bulkhead.z), wall);
+        const openings = [
+            { left: -7.6, right: -5.8, name: 'west' },
+            { left: bulkhead.center - 1.8, right: bulkhead.center + 1.8, name: 'central' },
+            { left: 5.8, right: 7.6, name: 'east' }
+        ];
+        const segments: Array<{ left: number; right: number }> = [];
+        let cursor = -9;
+        for (const opening of openings) {
+            segments.push({ left: cursor, right: opening.left });
+            cursor = opening.right;
         }
-        if (rightWidth > 0.2) {
-            box(root, `bulkhead-${index}-right`, new Vec3(rightWidth, 3.2, 0.3),
-                new Vec3(rightEdge + rightWidth / 2, 1.4, bulkhead.z), wall);
+        segments.push({ left: cursor, right: 9 });
+        for (const [segmentIndex, segment] of segments.entries()) {
+            const width = segment.right - segment.left;
+            if (width < 0.2) continue;
+            box(root, `bulkhead-${index}-segment-${segmentIndex}`,
+                new Vec3(width, 3.2, 0.3),
+                new Vec3((segment.left + segment.right) / 2, 1.4, bulkhead.z), wall);
         }
-        box(root, `bulkhead-header-${index}`, new Vec3(4, 0.42, 0.38),
-            new Vec3(bulkhead.opening, 2.95, bulkhead.z), trim);
+        box(root, `bulkhead-header-${index}`, new Vec3(3.6, 0.42, 0.38),
+            new Vec3(bulkhead.center, 2.95, bulkhead.z), trim);
+        // Short reinforced jambs make the narrower side passages readable
+        // without closing them or creating a full-height choke point.
+        for (const [sideIndex, x] of [-6.7, 6.7].entries()) {
+            box(root, `bulkhead-${index}-${sideIndex === 0 ? 'west' : 'east'}-jamb`,
+                new Vec3(0.22, 2.5, 0.55), new Vec3(x, 1.25, bulkhead.z), darkWall);
+        }
+    }
+
+    // Alternating low barricades sit just beyond selected doorways. They break
+    // cross-map sightlines but leave room to swing around either side.
+    for (const [index, item] of [
+        { x: -3.8, z: 3.2 },
+        { x: 3.8, z: -10.2 },
+        { x: -3.8, z: -24.2 },
+        { x: 3.8, z: -37.2 }
+    ].entries()) {
+        box(root, `route-barricade-${index}`, new Vec3(1.8, 1.05, 0.8),
+            new Vec3(item.x, 0.525, item.z), cover);
     }
 
     // Cross-links between the side wings create loops and flank routes.
@@ -142,9 +168,12 @@ export function createEnvironment(parent: Entity): EnvironmentInstance {
         }
     }
 
-    // A central service junction opens into both wings midway through the map.
+    // Service junction screens shape two cross-map rotations. They sit away
+    // from the three bulkhead lanes, so they break aim lines without sealing routes.
     box(root, 'service-junction-west-screen', new Vec3(2.8, 2.8, 0.3), new Vec3(-1.8, 1.2, -14), darkWall);
     box(root, 'service-junction-east-screen', new Vec3(2.8, 2.8, 0.3), new Vec3(1.8, 1.2, -28), darkWall);
+    box(root, 'west-rotation-cover', new Vec3(1.2, 1.35, 2.4), new Vec3(-7.5, 0.675, -19), cover);
+    box(root, 'east-rotation-cover', new Vec3(1.2, 1.35, 2.4), new Vec3(7.5, 0.675, -8), cover);
 
     // Administration: offset desk cover and structural columns.
     box(root, 'admin-counter', new Vec3(4.2, 1.05, 0.75), new Vec3(-5.5, 0.525, 1.2), cover);
