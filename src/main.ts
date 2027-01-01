@@ -1,6 +1,6 @@
 import {
     AppBase, AppOptions, Asset, AssetListLoader, CameraComponentSystem, CollisionComponentSystem,
-    Color, ContainerHandler, Entity, FILLMODE_FILL_WINDOW, Keyboard, LightComponentSystem,
+    Color, ContainerHandler, Entity, FILLMODE_FILL_WINDOW, Keyboard, LightComponentSystem, Mouse,
     KEY_A, KEY_D, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_S, KEY_SHIFT, KEY_SPACE, KEY_UP, KEY_W,
     RenderComponentSystem, RESOLUTION_AUTO, RigidBodyComponentSystem, ScriptComponentSystem,
     SHADOW_PCF5_32F, TextureHandler, TONEMAP_ACES2, Vec3, WasmModule, createGraphicsDevice
@@ -31,6 +31,7 @@ device.maxPixelRatio = Math.min(window.devicePixelRatio, 2);
 const options = new AppOptions();
 options.graphicsDevice = device;
 options.keyboard = new Keyboard(window);
+options.mouse = new Mouse(canvas);
 options.componentSystems = [
     RenderComponentSystem, CameraComponentSystem, LightComponentSystem,
     ScriptComponentSystem, CollisionComponentSystem, RigidBodyComponentSystem
