@@ -197,6 +197,14 @@ export class WeaponViewModel {
         });
     }
 
+    private setMagazineMeshesVisible(root: Entity, visible: boolean): void {
+        this.walk(root, (entity) => {
+            if (!entity.name.startsWith('Magazine ·')) return;
+            if (entity.render) entity.render.enabled = visible;
+            if (entity.model) entity.model.enabled = visible;
+        });
+    }
+
     private setMagazineLoaded(magazine: MagazineProp, loaded: boolean): void {
         magazine.loaded = loaded;
         this.walk(magazine.root, (entity) => {
