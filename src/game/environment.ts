@@ -1,5 +1,4 @@
-import type { Asset, Entity } from 'playcanvas';
-import { Vec3 } from 'playcanvas';
+import { Color, Entity, StandardMaterial, Vec3 } from 'playcanvas';
 
 import { CombatTarget } from './combat';
 
@@ -16,67 +15,125 @@ export type EnvironmentInstance = {
     update(now: number): void;
 };
 
-/**
- * Instantiates the current GLB and attaches a static collision body.
- * The starter GLB exposes its collectible diamond targets as nodes named
- * "orb-*". Each orb receives a small trigger collider so weapon raycasts can
- * hit it without making it physically block the player.
- */
-export function createEnvironment(level: Asset<'container'>, parent: Entity): EnvironmentInstance {
-    if (!level.resource) throw new Error('Environment asset is not ready.');
+function material(hex: string, metalness = 0.08, gloss = 38): StandardMaterial {
+    const surface = new StandardMaterial();
+    surface.diffuse = new Color().fromString(hex);
+    surface.useMetalness = true;
+    surface.metalness = metalness;
+    surface.gloss = gloss;
+    surface.update();
+    return surface;
+}
 
-    const root = level.resource.instantiateRenderEntity();
-    root.name = 'environment';
+function box(
+    parent: Entity,
+    name: string,
+    size: Vec3,
+    position: Vec3,
+    surface: StandardMaterial,
+    collidable = true
+): Entity {
+    const entity = new Entity(name);
+    entity.addComponent('render', { type: 'box', material: surface });
+    entity.setLocalScale(size);
+    entity.setLocalPosition(position);
+    if (collidable) {
+        entity.addComponent('collision', {
+            type: 'box',
+            halfExtents: new Vec3(size.x * 0.5, size.y * 0.5, size.z * 0.5)
+        });
+        entity.addComponent('rigidbody', { type: 'static' });
+    }
+    parent.addChild(entity);
+    return entity;
+}
+
+/**
+ * First playable BLACKSITE greybox. The long central route connects five
+ * readable combat zones; all architecture and cover is built from simple,
+ * collidable primitives so layout can be tuned before art assets are added.
+ */
+export function createEnvironment(parent: Entity): EnvironmentInstance {
+    const root = new Entity('BLACKSITE | greybox');
     parent.addChild(root);
 
-    const collision = root.findByName('collision') as Entity | null;
-    const visibleLevel = root.findByName('level') as Entity | null;
-    const collider = collision ?? visibleLevel;
+    const floor = material('#343b42', 0.12, 28);
+    const wall = material('#56616a', 0.08, 30);
+    const darkWall = material('#303a43', 0.12, 42);
+    const trim = material('#c08a3e', 0.45, 58);
+    const cover = material('#68747b', 0.28, 48);
+    const targetSurface = material('#aab4b8', 0.35, 62);
 
-    if (!collider?.render?.asset) {
-        root.destroy();
-        throw new Error('Environment GLB must contain a render mesh named "collision" or "level".');
+    // Continuous foundation and perimeter. Dimensions are metres.
+    box(root, 'blacksite-floor', new Vec3(18, 0.4, 64), new Vec3(0, -0.2, -10), floor);
+    box(root, 'west-perimeter', new Vec3(0.35, 3.6, 64), new Vec3(-9, 1.6, -10), wall);
+    box(root, 'east-perimeter', new Vec3(0.35, 3.6, 64), new Vec3(9, 1.6, -10), wall);
+    box(root, 'south-perimeter', new Vec3(18, 3.6, 0.35), new Vec3(0, 1.6, 22), wall);
+    box(root, 'north-perimeter', new Vec3(18, 3.6, 0.35), new Vec3(0, 1.6, -42), wall);
+
+    // Zone dividers leave a six-metre central passage between each section.
+    for (const [index, z] of [7, -7, -21, -34].entries()) {
+        box(root, `divider-${index}-west`, new Vec3(5.8, 3.2, 0.3), new Vec3(-6.1, 1.4, z), wall);
+        box(root, `divider-${index}-east`, new Vec3(5.8, 3.2, 0.3), new Vec3(6.1, 1.4, z), wall);
+        box(root, `door-header-${index}`, new Vec3(6.4, 0.42, 0.38), new Vec3(0, 2.95, z), trim);
     }
 
-    collider.addComponent('collision', {
-        type: 'mesh',
-        renderAsset: collider.render.asset
-    });
-    collider.addComponent('rigidbody', { type: 'static' });
-    if (collision) collision.render!.enabled = false;
+    // Administration: offset desk cover and structural columns.
+    box(root, 'admin-counter', new Vec3(4.2, 1.05, 0.75), new Vec3(-5.5, 0.525, 1.2), cover);
+    box(root, 'admin-column-a', new Vec3(0.7, 3.2, 0.7), new Vec3(5.2, 1.4, 3.2), darkWall);
+    box(root, 'admin-column-b', new Vec3(0.7, 3.2, 0.7), new Vec3(-5.2, 1.4, -3.5), darkWall);
+    box(root, 'admin-security-desk', new Vec3(2.6, 0.95, 1.1), new Vec3(5.8, 0.475, -2.2), cover);
 
-    // The original starter game identifies its five diamond collectibles by
-    // the "orb-" node prefix. They are separate render entities, not part of
-    // the large level collision mesh, so register each one as a raycast target.
-    const orbs = root.find((node) => node.name.startsWith('orb-')) as Entity[];
-    const targets: EnvironmentTarget[] = orbs.map((orb) => {
-        orb.tags.add('shootable-target');
-        if (!orb.collision) {
-            orb.addComponent('collision', {
-                type: 'sphere',
-                radius: 0.55
-            });
-        }
+    // Research laboratory: benches, equipment blocks and a central divider.
+    box(root, 'lab-bench-west', new Vec3(4.4, 0.95, 1.1), new Vec3(-6.1, 0.475, -11.2), cover);
+    box(root, 'lab-bench-east', new Vec3(4.4, 0.95, 1.1), new Vec3(6.1, 0.475, -15.8), cover);
+    box(root, 'lab-equipment-a', new Vec3(1.2, 1.8, 1.2), new Vec3(-4.5, 0.9, -16.5), darkWall);
+    box(root, 'lab-equipment-b', new Vec3(1.2, 1.8, 1.2), new Vec3(4.5, 0.9, -10.5), darkWall);
 
-        return {
-            entity: orb,
-            health: new CombatTarget(orb.name, 100),
+    // Underground operations: staggered heavy cover creates two routes.
+    box(root, 'operations-cover-a', new Vec3(2.8, 1.25, 1.1), new Vec3(-5.6, 0.625, -25.5), cover);
+    box(root, 'operations-cover-b', new Vec3(2.8, 1.25, 1.1), new Vec3(5.6, 0.625, -29.5), cover);
+    box(root, 'operations-pillar-a', new Vec3(0.85, 3.2, 0.85), new Vec3(-3.8, 1.4, -27.5), darkWall);
+    box(root, 'operations-pillar-b', new Vec3(0.85, 3.2, 0.85), new Vec3(3.8, 1.4, -24.5), darkWall);
+
+    // Containment: reinforced-looking cells flank a clear central firing lane.
+    box(root, 'containment-cell-west', new Vec3(3.5, 2.2, 2.1), new Vec3(-6.6, 1.1, -38.2), darkWall);
+    box(root, 'containment-cell-east', new Vec3(3.5, 2.2, 2.1), new Vec3(6.6, 1.1, -38.2), darkWall);
+    box(root, 'containment-warning-stripe-west', new Vec3(3.5, 0.12, 0.16), new Vec3(-6.6, 2.28, -37.1), trim);
+    box(root, 'containment-warning-stripe-east', new Vec3(3.5, 0.12, 0.16), new Vec3(6.6, 2.28, -37.1), trim);
+
+    // Low cover blocks in the main route provide a few deliberate sightline breaks.
+    box(root, 'corridor-cover-west', new Vec3(1.4, 0.9, 1.4), new Vec3(-2.25, 0.45, -17.5), cover);
+    box(root, 'corridor-cover-east', new Vec3(1.4, 0.9, 1.4), new Vec3(2.25, 0.45, -31.5), cover);
+
+    // Three static, damageable silhouettes at the end of the containment lane.
+    const targets: EnvironmentTarget[] = [];
+    for (const [index, x] of [-4, 0, 4].entries()) {
+        const entity = box(
+            root,
+            `blacksite-target-${index + 1}`,
+            new Vec3(0.72, 1.65, 0.28),
+            new Vec3(x, 0.825, -36.1),
+            targetSurface
+        );
+        entity.tags.add('shootable-target');
+        targets.push({
+            entity,
+            health: new CombatTarget(`blacksite-target-${index + 1}`, 100),
             respawnAt: 0
-        };
-    });
-
-    if (targets.length === 0) {
-        console.warn('No orb-* targets were found in the level GLB.');
-    } else {
-        console.info(`Registered ${targets.length} shootable orb targets.`);
+        });
     }
 
-    const spawnNode = root.findByName('spawn') as Entity | null;
-    const spawn = spawnNode ? spawnNode.getPosition().clone() : new Vec3(0, 1, 0);
+    // Roof slabs over the side rooms give the blockout a bunker silhouette;
+    // the central route remains open so the player can orient themselves.
+    for (const [index, z] of [14, 0, -14, -28, -38].entries()) {
+        box(root, `west-roof-${index}`, new Vec3(5.6, 0.22, 9.5), new Vec3(-6.1, 3.35, z), darkWall, false);
+        box(root, `east-roof-${index}`, new Vec3(5.6, 0.22, 9.5), new Vec3(6.1, 3.35, z), darkWall, false);
+    }
 
     return {
         root,
-        spawn,
+        spawn: new Vec3(0, 0, 17),
         targets,
         update(now: number) {
             for (const target of targets) {
