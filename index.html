@@ -2,24 +2,31 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
-        <link rel="icon" type="image/png" href="/src/assets/playcanvas.png" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>First-Person Game</title>
+        <meta name="theme-color" content="#080d13" />
+        <meta name="description" content="OPERATION ZERO - BLACKSITE tactical FPS prototype." />
+        <title>OPERATION ZERO | BLACKSITE</title>
     </head>
     <body>
-        <canvas id="application-canvas"></canvas>
+        <canvas id="application-canvas" aria-label="OPERATION ZERO game viewport"></canvas>
         <div class="hud">
-            <header class="status">
-                <span id="orbs"></span>
-                <span id="time"></span>
+            <header class="topbar">
+                <div class="brand"><span class="brand-mark">OZ</span><div><strong>OPERATION ZERO</strong><small>TACTICAL COMBAT SIMULATION</small></div></div>
+                <div class="mission"><small>ACTIVE OPERATION</small><strong id="mission">BLACKSITE // SECURE THE FACILITY</strong></div>
+                <div class="phase" id="phase">INITIALISING</div>
             </header>
+            <div class="crosshair"><i></i></div>
             <section class="panel card" id="card">
-                <h1 id="card-title"></h1>
-                <p id="card-hint"></p>
+                <div class="eyebrow">OPERATION ZERO <span>///</span> BLACKSITE</div>
+                <h1 id="card-title">INITIALISING</h1>
+                <p id="card-hint">Preparing the environment...</p>
+                <div class="deploy-line"><span></span> AWAITING OPERATOR INPUT</div>
             </section>
-            <div class="crosshair"></div>
-            <div class="joystick" id="joystick" hidden></div>
-            <div class="joystick-knob" id="joystick-knob" hidden></div>
+            <footer class="bottombar">
+                <div class="vitals"><span class="status-dot"></span><div><small>OPERATOR STATUS</small><strong>ACTIVE</strong></div></div>
+                <div class="weapon-readout"><div><small>PRIMARY WEAPON</small><strong id="weapon">RIFLE</strong></div><strong class="ammo" id="ammo">30 / 090</strong><small id="reload-hint">R <span>RELOAD</span></small></div>
+            </footer>
+            <div class="mobile-hint">Touch controls will be added after desktop combat validation.</div>
         </div>
         <script type="module" src="/src/main.ts"></script>
     </body>
