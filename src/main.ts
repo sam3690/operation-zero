@@ -10,6 +10,7 @@ import { CombatSystem } from './game/combat';
 import { createEnvironment } from './game/environment';
 import { createPlayerRig } from './game/player';
 import { WeaponAudio } from './game/audio';
+import { BulletImpacts } from './game/bullet-impacts';
 import { GameState } from './game/state';
 import { DEFAULT_WEAPON, WeaponSystem } from './game/weapon';
 import './game.css';
@@ -91,6 +92,7 @@ camera.setLocalPosition(0, 0, 0);
 cameraPivot.addChild(camera);
 const playerRig = createPlayerRig(player, camera);
 const weaponAudio = new WeaponAudio();
+const bulletImpacts = new BulletImpacts(app.root);
 
 const muzzleLight = new Entity('muzzle-flash');
 muzzleLight.addComponent('light', {
@@ -189,10 +191,10 @@ canvas.addEventListener('pointerdown', (event) => {
     const end = start.clone().add(camera.forward.clone().mulScalar(80));
     // The five diamond collectibles are separate orb-* entities in the
     // starter GLB. Their own tagged colliders are the only accepted hit targets.
-    const hit = rigidbodySystem.raycastFirst(start, end, {
-        filterTags: ['shootable-target']
-    });
+    const hits = rigidbodySystem.raycastAll(start, end, { sort: true });
+    const hit = hits.find((candidate) => candidate.entity !== player);
     if (hit) {
+        bulletImpacts.emit(hit.point, hit.normal);
         const target = environment.targets.find((candidate) => candidate.entity === hit.entity);
         if (target && target.health.alive) {
             const result = combat.applyHit(target.health, 34);
@@ -241,8 +243,9 @@ const onKeyDown = (event: KeyboardEvent) => {
 };
 
 window.addEventListener('keydown', onKeyDown);
-app.on('update', () => {
+app.on('update', (dt) => {
     const now = performance.now();
+    bulletImpacts.update(dt);
     weapon.update();
     environment.update(now);
     // Smoothly return the recoil pivot to neutral rather than snapping the view back.
@@ -261,6 +264,7 @@ app.on('destroy', () => {
     unsubscribeWeapon();
     playerRig.destroy();
     weaponAudio.destroy();
+    bulletImpacts.destroy();
     environment.root.destroy();
     window.removeEventListener('keydown', onKeyDown);
 });
