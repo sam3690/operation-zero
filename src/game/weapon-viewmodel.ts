@@ -170,22 +170,21 @@ export class WeaponViewModel {
             this.baseWeaponPosition.z
         );
 
-        // The empty magazine detaches from the magwell and is hurled
-        // clearly across the RIGHT side of the screen, with only a small
-        // downward drop so the motion reads as a throw rather than a fall.
-        // It remains a separate camera-space object throughout the flight.
-        const extraction = easeOut(clamp(t / 0.08));
-        const flight = easeOut(clamp((t - 0.035) / 0.38));
-        const flightTime = Math.max(0, t - 0.035);
+        // Throw the detached magazine hard across camera-space +X (screen
+        // right). Keep its vertical travel nearly flat so the ejection cannot
+        // read as a simple drop. The large lateral displacement carries it
+        // completely beyond the right edge before it is hidden.
+        const extraction = easeOut(clamp(t / 0.06));
+        const flight = easeOut(clamp((t - 0.025) / 0.24));
         oldMagazine.root.setLocalPosition(
-            oldMagazine.baseRootPosition.x + 1.72 * flight,
-            oldMagazine.baseRootPosition.y - 0.10 * extraction - 0.20 * flight - 0.30 * flightTime * flightTime,
-            oldMagazine.baseRootPosition.z + 0.08 + 0.28 * flight
+            oldMagazine.baseRootPosition.x + 3.6 * flight,
+            oldMagazine.baseRootPosition.y - 0.035 * extraction - 0.07 * flight,
+            oldMagazine.baseRootPosition.z + 0.12 + 0.18 * flight
         );
         oldMagazine.root.setLocalEulerAngles(
-            18 + 260 * flight,
-            90 - 110 * flight,
-            -12 + 190 * flight
+            18 + 300 * flight,
+            90 - 130 * flight,
+            -12 + 240 * flight
         );
 
         // Let the magazine travel well clear of the weapon before hiding it.
