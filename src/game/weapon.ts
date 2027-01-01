@@ -18,7 +18,7 @@ export const DEFAULT_WEAPON: WeaponConfig = {
     magazineSize: 30,
     reserve: 90,
     fireIntervalMs: 100,
-    reloadDurationMs: 2200
+    reloadDurationMs: 3033
 };
 
 /** Owns ammunition and fire/reload timing independently of input and hit detection. */
