@@ -44,9 +44,7 @@ export class MuzzleEffects {
         this.flash.enabled = true;
         this.flashTime = 0.052;
 
-        const origin = this.camera.getPosition().clone()
-            .add(this.camera.forward.clone().mulScalar(1.48))
-            .add(new Vec3(0.34, -0.30, 0));
+        const origin = this.flash.getPosition().clone();
         for (let i = 0; i < 2; i++) {
             const material = new StandardMaterial();
             material.diffuse = new Color(0.34, 0.36, 0.38);
