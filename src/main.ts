@@ -247,9 +247,13 @@ const onKeyDown = (event: KeyboardEvent) => {
 
     if (event.code === 'Space') event.preventDefault();
     if (event.code === 'KeyV' && !event.repeat) weaponViewModel.inspect();
-    if (event.code === 'KeyR' && !event.repeat && weapon.reload()) {
-        weaponAudio.playReload();
-        weaponViewModel.reload();
+    if (event.code === 'KeyR' && !event.repeat) {
+        const emptyMagazine = weapon.snapshot().magazine === 0;
+        const reloadDurationMs = weaponViewModel.reloadDurationMs(emptyMagazine);
+        if (weapon.reload(reloadDurationMs)) {
+            weaponAudio.playReload();
+            weaponViewModel.reload(emptyMagazine);
+        }
     }
     if (event.code === 'Escape') gameState.transition('paused');
 };
