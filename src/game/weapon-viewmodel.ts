@@ -1,17 +1,15 @@
-import type { Asset, ContainerResource, Entity } from 'playcanvas';
+import type { Asset, ContainerResource, Entity, Vec3 } from 'playcanvas';
 
 /**
- * First-person K74A viewmodel.
- *
- * The rifle body keeps its authored animations. Magazine replacement is driven
- * independently so the old magazine visibly leaves and a second magazine
- * enters, rather than relying on the GLB's reload clip to do both.
+ * First-person K74A viewmodel. The rifle keeps its authored body animations;
+ * magazine removal and replacement are staged independently in camera space.
  */
 export class WeaponViewModel {
     private readonly root: Entity;
     private readonly layer: NonNullable<NonNullable<Entity['anim']>['baseLayer']>;
     private readonly magazines: [MagazineProp, MagazineProp];
     private activeMagazine = 0;
+    private pendingMagazine = 1;
     private actionRemaining = 0;
     private currentAction: string | null = null;
     private magazineSwapElapsed = -1;
@@ -28,7 +26,6 @@ export class WeaponViewModel {
         this.setWeaponTransform(this.root);
         camera.addChild(this.root);
 
-        // Keep the authored rifle animation for the weapon body and controls.
         this.root.addComponent('anim', { activate: true });
         const animation = this.root.anim;
         if (!animation) {
@@ -53,22 +50,16 @@ export class WeaponViewModel {
         if (missing.length > 0) {
             throw new Error(`K74A rifle is missing required animation clips: ${missing.join(', ')}`);
         }
-
         this.layer = baseLayer;
 
-        // The source GLB has separately named magazine mesh nodes and a
-        // dedicated Magazine joint. Use two isolated instances of that
-        // existing geometry so one can leave while the replacement enters.
         this.magazines = [
             this.createMagazineProp(container, camera, 'K74A magazine A'),
             this.createMagazineProp(container, camera, 'K74A magazine B')
         ];
         this.setMagazineVisible(this.magazines[0], true);
+        this.setMagazineLoaded(this.magazines[0], true);
         this.setMagazineVisible(this.magazines[1], false);
-        this.activeMagazine = 0;
-
-        // Hide the original magazine meshes; the independently animated
-        // magazine instances above now render in their place.
+        this.setMagazineLoaded(this.magazines[1], true);
         this.setMagazineMeshesVisible(this.root, false);
         this.layer.play('Idle');
     }
@@ -78,17 +69,13 @@ export class WeaponViewModel {
     }
 
     reload(empty: boolean): void {
-        const clip = empty ? 'Reload_Empty' : 'Reload';
-        this.playOneShot(clip);
+        this.playOneShot(empty ? 'Reload_Empty' : 'Reload');
         this.beginMagazineSwap();
     }
 
     reloadDurationMs(empty: boolean): number {
-        const clip = empty ? 'Reload_Empty' : 'Reload';
-        const duration = this.clips.get(clip);
-        if (duration === undefined) {
-            throw new Error(`K74A animation clip "${clip}" was not loaded.`);
-        }
+        const duration = this.clips.get(empty ? 'Reload_Empty' : 'Reload');
+        if (duration === undefined) throw new Error('K74A reload animation was not loaded.');
         return duration * 1000;
     }
 
@@ -99,9 +86,7 @@ export class WeaponViewModel {
     }
 
     update(dt: number): void {
-        if (this.magazineSwapElapsed >= 0) {
-            this.updateMagazineSwap(dt);
-        }
+        if (this.magazineSwapElapsed >= 0) this.updateMagazineSwap(dt);
 
         if (!this.currentAction) return;
         this.actionRemaining -= dt;
@@ -124,76 +109,70 @@ export class WeaponViewModel {
         camera.addChild(root);
 
         const magazineBone = this.findEntity(root, (entity) => entity.name === 'Magazine');
-        if (!magazineBone) {
-            throw new Error('K74A GLB is missing the Magazine skeleton joint.');
-        }
+        if (!magazineBone) throw new Error('K74A GLB is missing the Magazine skeleton joint.');
 
         let meshCount = 0;
         this.walk(root, (entity) => {
-            const isMagazineMesh = entity.name.startsWith('Magazine ·');
-            if (entity.render) {
-                entity.render.enabled = isMagazineMesh;
-                if (isMagazineMesh) meshCount++;
-            }
-            if (entity.model) {
-                entity.model.enabled = isMagazineMesh;
-                if (isMagazineMesh) meshCount++;
-            }
+            if (!entity.name.startsWith('Magazine ·')) return;
+            if (entity.render) meshCount++;
+            if (entity.model) meshCount++;
         });
-        if (meshCount === 0) {
-            throw new Error('K74A GLB magazine mesh nodes were not found.');
-        }
+        if (meshCount === 0) throw new Error('K74A GLB magazine mesh nodes were not found.');
 
         return {
             root,
-            bone: magazineBone,
-            basePosition: magazineBone.getLocalPosition().clone(),
+            baseRootPosition: root.getLocalPosition().clone(),
             visible: false
         };
     }
 
     private beginMagazineSwap(): void {
         const oldMagazine = this.magazines[this.activeMagazine];
-        const newIndex = 1 - this.activeMagazine;
-        const newMagazine = this.magazines[newIndex];
+        this.pendingMagazine = 1 - this.activeMagazine;
+        const newMagazine = this.magazines[this.pendingMagazine];
 
+        // The removed magazine is visibly empty; the spare remains loaded.
+        this.setMagazineLoaded(oldMagazine, false);
         this.setMagazineVisible(oldMagazine, true);
         this.setMagazineVisible(newMagazine, false);
-        oldMagazine.bone.setLocalPosition(oldMagazine.basePosition);
-        newMagazine.bone.setLocalPosition(newMagazine.basePosition);
+        this.setMagazineLoaded(newMagazine, true);
+        oldMagazine.root.setLocalPosition(oldMagazine.baseRootPosition);
+        newMagazine.root.setLocalPosition(newMagazine.baseRootPosition);
         this.magazineSwapElapsed = 0;
-        this.pendingMagazine = newIndex;
     }
-
-    private pendingMagazine = 1;
 
     private updateMagazineSwap(dt: number): void {
         this.magazineSwapElapsed += dt;
         const oldMagazine = this.magazines[this.activeMagazine];
         const newMagazine = this.magazines[this.pendingMagazine];
 
-        // Pull the spent magazine down and clear it from view.
-        const removeProgress = Math.max(0, Math.min(1, (this.magazineSwapElapsed - 0.35) / 0.65));
-        oldMagazine.bone.setLocalPosition(
-            oldMagazine.basePosition.x,
-            oldMagazine.basePosition.y - 0.48 * removeProgress,
-            oldMagazine.basePosition.z + 0.10 * removeProgress
+        // 0.20–0.95s: pull the empty magazine down, then throw it down-left.
+        const remove = easeInOut(clamp((this.magazineSwapElapsed - 0.20) / 0.75));
+        const toss = clamp((this.magazineSwapElapsed - 0.56) / 0.39);
+        oldMagazine.root.setLocalPosition(
+            oldMagazine.baseRootPosition.x - 0.62 * toss,
+            oldMagazine.baseRootPosition.y - 0.72 * remove,
+            oldMagazine.baseRootPosition.z + 0.12 * toss
         );
 
-        // Bring the replacement up after the old magazine has cleared.
-        const insertProgress = Math.max(0, Math.min(1, (this.magazineSwapElapsed - 1.12) / 0.62));
-        if (insertProgress > 0 && !newMagazine.visible) {
+        // Hide the discarded magazine before the replacement appears.
+        if (this.magazineSwapElapsed >= 1.02 && oldMagazine.visible) {
+            this.setMagazineVisible(oldMagazine, false);
+        }
+
+        // 1.10–1.95s: draw a loaded spare from low/right (belt area) and seat it.
+        const draw = easeOut(clamp((this.magazineSwapElapsed - 1.10) / 0.85));
+        if (this.magazineSwapElapsed >= 1.10 && !newMagazine.visible) {
             this.setMagazineVisible(newMagazine, true);
         }
-        newMagazine.bone.setLocalPosition(
-            newMagazine.basePosition.x,
-            newMagazine.basePosition.y - 0.48 * (1 - insertProgress),
-            newMagazine.basePosition.z + 0.10 * (1 - insertProgress)
+        newMagazine.root.setLocalPosition(
+            newMagazine.baseRootPosition.x + 0.48 * (1 - draw),
+            newMagazine.baseRootPosition.y - 0.82 * (1 - draw),
+            newMagazine.baseRootPosition.z + 0.32 * (1 - draw)
         );
 
-        if (this.magazineSwapElapsed >= 1.82) {
-            this.setMagazineVisible(oldMagazine, false);
-            newMagazine.bone.setLocalPosition(newMagazine.basePosition);
+        if (this.magazineSwapElapsed >= 2.02) {
+            newMagazine.root.setLocalPosition(newMagazine.baseRootPosition);
             this.activeMagazine = this.pendingMagazine;
             this.magazineSwapElapsed = -1;
         }
@@ -202,6 +181,17 @@ export class WeaponViewModel {
     private setMagazineVisible(magazine: MagazineProp, visible: boolean): void {
         magazine.visible = visible;
         this.setMagazineMeshesVisible(magazine.root, visible);
+    }
+
+    private setMagazineLoaded(magazine: MagazineProp, loaded: boolean): void {
+        this.walk(magazine.root, (entity) => {
+            if (!entity.name.startsWith('Magazine ·')) return;
+            const isCartridgeMesh = entity.name === 'Magazine · cartridges';
+            if (isCartridgeMesh) {
+                if (entity.render) entity.render.enabled = loaded && magazine.visible;
+                if (entity.model) entity.model.enabled = loaded && magazine.visible;
+            }
+        });
     }
 
     private setMagazineMeshesVisible(root: Entity, visible: boolean): void {
@@ -214,7 +204,6 @@ export class WeaponViewModel {
 
     private setWeaponTransform(entity: Entity): void {
         entity.setLocalPosition(0.34, -0.32, -0.62);
-        // The K74A asset's barrel runs along local +X; align it with camera forward (-Z).
         entity.setLocalEulerAngles(0, 90, 0);
         entity.setLocalScale(1, 1, 1);
     }
@@ -235,10 +224,7 @@ export class WeaponViewModel {
 
     private playOneShot(name: string): void {
         const duration = this.clips.get(name);
-        if (duration === undefined) {
-            throw new Error(`K74A animation clip "${name}" was not loaded.`);
-        }
-
+        if (duration === undefined) throw new Error(`K74A animation clip "${name}" was not loaded.`);
         this.currentAction = name;
         this.actionRemaining = duration;
         this.layer.transition(name, 0.06);
@@ -247,7 +233,18 @@ export class WeaponViewModel {
 
 type MagazineProp = {
     root: Entity;
-    bone: Entity;
-    basePosition: import('playcanvas').Vec3;
+    baseRootPosition: Vec3;
     visible: boolean;
 };
+
+function clamp(value: number): number {
+    return Math.max(0, Math.min(1, value));
+}
+
+function easeInOut(value: number): number {
+    return value * value * (3 - 2 * value);
+}
+
+function easeOut(value: number): number {
+    return 1 - (1 - value) * (1 - value);
+}
