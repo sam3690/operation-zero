@@ -84,8 +84,11 @@ app.root.addChild(player);
 
 const camera = new Entity('camera');
 camera.addComponent('camera', { fov: 78, toneMapping: TONEMAP_ACES2 });
-camera.setLocalPosition(0, 0.65, 0);
-player.addChild(camera);
+const cameraPivot = new Entity('camera-recoil-pivot');
+cameraPivot.setLocalPosition(0, 0.65, 0);
+player.addChild(cameraPivot);
+camera.setLocalPosition(0, 0, 0);
+cameraPivot.addChild(camera);
 const playerRig = createPlayerRig(player, camera);
 const weaponAudio = new WeaponAudio();
 
@@ -100,6 +103,9 @@ muzzleLight.addComponent('light', {
 muzzleLight.setLocalPosition(0.18, -0.14, -0.55);
 camera.addChild(muzzleLight);
 let muzzleFlashUntil = 0;
+let recoilPitch = 0;
+let recoilYaw = 0;
+let recoilDirection = 1;
 
 const gameState = new GameState();
 const weapon = new WeaponSystem(DEFAULT_WEAPON);
@@ -173,6 +179,11 @@ canvas.addEventListener('pointerdown', (event) => {
     weaponAudio.playShot();
     muzzleLight.light!.intensity = 4.5;
     muzzleFlashUntil = performance.now() + 55;
+    // Apply recoil to a parent pivot so the first-person controller can keep
+    // owning the camera's normal pitch without fighting the weapon kick.
+    recoilPitch = Math.min(recoilPitch + 1.15, 5.5);
+    recoilYaw = Math.max(-1.2, Math.min(1.2, recoilYaw + 0.28 * recoilDirection));
+    recoilDirection *= -1;
 
     const start = camera.getPosition().clone();
     const end = start.clone().add(camera.forward.clone().mulScalar(80));
@@ -225,7 +236,7 @@ const onKeyDown = (event: KeyboardEvent) => {
     if (gameState.current !== 'playing') return;
 
     if (event.code === 'Space') event.preventDefault();
-    if (event.code === 'KeyR' && !event.repeat) weapon.reload();
+    if (event.code === 'KeyR' && !event.repeat && weapon.reload()) weaponAudio.playReload();
     if (event.code === 'Escape') gameState.transition('paused');
 };
 
@@ -234,6 +245,11 @@ app.on('update', () => {
     const now = performance.now();
     weapon.update();
     environment.update(now);
+    // Smoothly return the recoil pivot to neutral rather than snapping the view back.
+    const recovery = Math.exp(-13 * app.stats.frame.ms / 1000);
+    recoilPitch *= recovery;
+    recoilYaw *= recovery;
+    cameraPivot.setLocalEulerAngles(recoilPitch, recoilYaw, 0);
     if (muzzleFlashUntil > 0 && now >= muzzleFlashUntil) {
         muzzleLight.light!.intensity = 0;
         muzzleFlashUntil = 0;
