@@ -8,10 +8,18 @@ export type EnvironmentTarget = {
     respawnAt: number;
 };
 
+export type TerminalSite = {
+    id: 'A' | 'B' | 'C';
+    label: string;
+    position: Vec3;
+    entity: Entity;
+};
+
 export type EnvironmentInstance = {
     root: Entity;
     spawn: Vec3;
     targets: EnvironmentTarget[];
+    terminalSites: TerminalSite[];
     update(now: number): void;
 };
 
@@ -166,6 +174,30 @@ export function createEnvironment(parent: Entity): EnvironmentInstance {
     box(root, 'corridor-cover-west', new Vec3(1.4, 0.9, 1.4), new Vec3(-2.25, 0.45, -17.5), cover);
     box(root, 'corridor-cover-east', new Vec3(1.4, 0.9, 1.4), new Vec3(2.25, 0.45, -31.5), cover);
 
+    // Three candidate Data Breach rooms. The round system will activate only
+    // one site per round; the other two remain physical parts of the map.
+    const terminalSurface = material('#293b46');
+    const terminalScreen = material('#4b8790');
+    const terminalAccent = material('#d0a34f');
+    const terminalSites: TerminalSite[] = [];
+    const siteDefinitions: Array<{ id: 'A' | 'B' | 'C'; label: string; position: Vec3 }> = [
+        { id: 'A', label: 'ADMINISTRATION', position: new Vec3(-5.8, 0, -1.8) },
+        { id: 'B', label: 'RESEARCH LAB', position: new Vec3(0, 0, -12.5) },
+        { id: 'C', label: 'OPERATIONS', position: new Vec3(0, 0, -24.2) }
+    ];
+    for (const site of siteDefinitions) {
+        const consoleRoot = new Entity(`blacksite-terminal-site-${site.id}`);
+        consoleRoot.setLocalPosition(site.position);
+        root.addChild(consoleRoot);
+        box(consoleRoot, `terminal-${site.id}-pedestal`, new Vec3(1.5, 1.05, 0.85),
+            new Vec3(0, 0.525, 0), terminalSurface);
+        box(consoleRoot, `terminal-${site.id}-screen`, new Vec3(1.12, 0.62, 0.08),
+            new Vec3(0, 1.35, -0.18), terminalScreen, false);
+        box(consoleRoot, `terminal-${site.id}-status-strip`, new Vec3(1.2, 0.07, 0.1),
+            new Vec3(0, 1.04, -0.43), terminalAccent, false);
+        terminalSites.push({ id: site.id, label: site.label, position: site.position.clone(), entity: consoleRoot });
+    }
+
     // Three static, damageable silhouettes at the end of the containment lane.
     const targets: EnvironmentTarget[] = [];
     for (const [index, x] of [-4, 0, 4].entries()) {
@@ -195,6 +227,7 @@ export function createEnvironment(parent: Entity): EnvironmentInstance {
         root,
         spawn: new Vec3(0, 0, 17),
         targets,
+        terminalSites,
         update(now: number) {
             for (const target of targets) {
                 if (target.respawnAt > 0 && now >= target.respawnAt) {
