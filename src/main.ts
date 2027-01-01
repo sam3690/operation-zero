@@ -180,14 +180,12 @@ canvas.addEventListener('pointerdown', (event) => {
 
     const start = camera.getPosition().clone();
     const end = start.clone().add(camera.forward.clone().mulScalar(80));
-    const hits = rigidbodySystem.raycastAll(start, end, {
-        filterCallback: (entity: Entity) => entity !== player
+    // The temporary training range only registers shots against tagged targets.
+    // Filtering here prevents unrelated starter-level collision meshes from
+    // swallowing the shot before it reaches a visible training plate.
+    const hit = rigidbodySystem.raycastFirst(start, end, {
+        filterTags: ['training-target']
     });
-    hits.sort((a, b) => a.hitFraction - b.hitFraction);
-
-    // The first physical surface blocks the shot. Only damage a target if it is
-    // the nearest hit, so walls and cover cannot be shot through.
-    const hit = hits[0];
     if (hit) {
         const target = trainingRange.targetByEntity.get(hit.entity);
         if (target && target.health.alive) {
