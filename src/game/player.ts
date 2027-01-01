@@ -15,8 +15,11 @@ export function createPlayerRig(player: Entity, camera: Entity): PlayerRig {
         player.script!.create(FirstPersonController, {
             properties: {
                 camera,
-                jumpForce: 650,
-                speedGround: 55
+                // The controller remains responsible for pointer-locked camera look.
+                // Keyboard movement and jumping are handled through AppBase#keyboard.
+                speedGround: 0,
+                speedAir: 0,
+                jumpForce: 0
             }
         });
     };
