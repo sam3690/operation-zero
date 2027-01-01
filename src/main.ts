@@ -6,10 +6,9 @@ import {
 } from 'playcanvas';
 import { ProceduralSky } from 'playcanvas/scripts/esm/sky/procedural-sky.mjs';
 
-import { CombatSystem, CombatTarget } from './game/combat';
+import { CombatSystem } from './game/combat';
 import { createEnvironment } from './game/environment';
 import { createPlayerRig } from './game/player';
-import { createTrainingRange } from './game/training-range';
 import { WeaponAudio } from './game/audio';
 import { GameState } from './game/state';
 import { DEFAULT_WEAPON, WeaponSystem } from './game/weapon';
@@ -88,7 +87,6 @@ camera.addComponent('camera', { fov: 78, toneMapping: TONEMAP_ACES2 });
 camera.setLocalPosition(0, 0.65, 0);
 player.addChild(camera);
 const playerRig = createPlayerRig(player, camera);
-const trainingRange = createTrainingRange(app.root, environment.spawn);
 const weaponAudio = new WeaponAudio();
 
 const muzzleLight = new Entity('muzzle-flash');
@@ -106,9 +104,7 @@ let muzzleFlashUntil = 0;
 const gameState = new GameState();
 const weapon = new WeaponSystem(DEFAULT_WEAPON);
 const combat = new CombatSystem();
-const trainingTarget = new CombatTarget('training-target');
-void combat;
-void trainingTarget;
+
 
 const hud = {
     phase: document.getElementById('phase')!,
@@ -180,19 +176,16 @@ canvas.addEventListener('pointerdown', (event) => {
 
     const start = camera.getPosition().clone();
     const end = start.clone().add(camera.forward.clone().mulScalar(80));
-    // The temporary training range only registers shots against tagged targets.
-    // Filtering here prevents unrelated starter-level collision meshes from
-    // swallowing the shot before it reaches a visible training plate.
+    // The five diamond collectibles are separate orb-* entities in the
+    // starter GLB. Their own tagged colliders are the only accepted hit targets.
     const hit = rigidbodySystem.raycastFirst(start, end, {
-        filterTags: ['training-target']
+        filterTags: ['shootable-target']
     });
     if (hit) {
-        const target = trainingRange.targetByEntity.get(hit.entity);
+        const target = environment.targets.find((candidate) => candidate.entity === hit.entity);
         if (target && target.health.alive) {
             const result = combat.applyHit(target.health, 34);
             weaponAudio.playHit();
-            target.entity.render!.material = target.hitMaterial;
-            target.flashUntil = performance.now() + 110;
             hud.hit.classList.add('visible');
             window.setTimeout(() => hud.hit.classList.remove('visible'), 110);
 
@@ -240,7 +233,7 @@ window.addEventListener('keydown', onKeyDown);
 app.on('update', () => {
     const now = performance.now();
     weapon.update();
-    trainingRange.update(now);
+    environment.update(now);
     if (muzzleFlashUntil > 0 && now >= muzzleFlashUntil) {
         muzzleLight.light!.intensity = 0;
         muzzleFlashUntil = 0;
@@ -252,7 +245,6 @@ app.on('destroy', () => {
     unsubscribeWeapon();
     playerRig.destroy();
     weaponAudio.destroy();
-    trainingRange.root.destroy();
     environment.root.destroy();
     window.removeEventListener('keydown', onKeyDown);
 });
