@@ -17,9 +17,7 @@ export type TerminalSite = {
 
 export type EnvironmentInstance = {
     root: Entity;
-    /** Current local player deployment point (south approach). */
     spawn: Vec3;
-    /** Planned opposing deployment point; used when team spawning is implemented. */
     defenderSpawn: Vec3;
     targets: EnvironmentTarget[];
     terminalSites: TerminalSite[];
@@ -58,13 +56,10 @@ function box(
 }
 
 /**
- * BLACKSITE first-pass competitive greybox.
- *
- * The playable footprint is 120 x 104 metres. Three separated facility
- * compounds occupy the middle band, with north/south deployment zones and
- * west, centre and east rotations. Geometry deliberately stays low and open
- * in this pass: no roof slabs that hide the player's view or create a black
- * ceiling in the current prototype.
+ * BLACKSITE: wide, irregular multi-wing facility greybox.
+ * Footprint: 176 x 136 metres. The north/south spine links three broad
+ * objective compounds through lateral courtyards, service corridors and
+ * outer rotations. Roofs are omitted until visibility and lighting are tested.
  */
 export function createEnvironment(parent: Entity): EnvironmentInstance {
     const root = new Entity('BLACKSITE | wide tactical facility');
@@ -74,123 +69,143 @@ export function createEnvironment(parent: Entity): EnvironmentInstance {
     const wall = material('#56616a');
     const darkWall = material('#303a43');
     const cover = material('#68747b');
-    const accent = material('#c08a3e');
-    const targetSurface = material('#aab4b8');
+    const trim = material('#c08a3e');
     const terminalSurface = material('#293b46');
     const terminalScreen = material('#4b8790');
     const terminalAccent = material('#d0a34f');
+    const targetSurface = material('#aab4b8');
 
-    // Main playable ground and its matching physics surface.
-    box(root, 'blacksite-floor', new Vec3(120, 0.4, 104), new Vec3(0, -0.2, 0), floor, false);
+    // Broad ground plane; collider dimensions exactly match the visible floor.
+    box(root, 'blacksite-floor', new Vec3(176, 0.4, 136), new Vec3(0, -0.2, 0), floor, false);
     const floorCollider = new Entity('blacksite-floor-collider');
     floorCollider.setLocalPosition(0, -0.2, 0);
     root.addChild(floorCollider);
     floorCollider.addComponent('collision', {
         type: 'box',
-        halfExtents: new Vec3(60, 0.2, 52)
+        halfExtents: new Vec3(88, 0.2, 68)
     });
     floorCollider.addComponent('rigidbody', { type: 'static' });
 
-    // Outer retaining walls. Wide gates remain at the north and south ends.
-    box(root, 'perimeter-west', new Vec3(0.5, 5, 104), new Vec3(-60, 2.3, 0), wall);
-    box(root, 'perimeter-east', new Vec3(0.5, 5, 104), new Vec3(60, 2.3, 0), wall);
-    box(root, 'perimeter-north-west', new Vec3(48, 5, 0.5), new Vec3(-36, 2.3, -52), wall);
-    box(root, 'perimeter-north-east', new Vec3(48, 5, 0.5), new Vec3(36, 2.3, -52), wall);
-    box(root, 'perimeter-south-west', new Vec3(48, 5, 0.5), new Vec3(-36, 2.3, 52), wall);
-    box(root, 'perimeter-south-east', new Vec3(48, 5, 0.5), new Vec3(36, 2.3, 52), wall);
+    // Broken, stepped perimeter rather than a single square arena wall.
+    box(root, 'boundary-west-north', new Vec3(0.5, 5, 48), new Vec3(-88, 2.3, -44), wall);
+    box(root, 'boundary-west-south', new Vec3(0.5, 5, 48), new Vec3(-88, 2.3, 44), wall);
+    box(root, 'boundary-east-north', new Vec3(0.5, 5, 48), new Vec3(88, 2.3, -44), wall);
+    box(root, 'boundary-east-south', new Vec3(0.5, 5, 48), new Vec3(88, 2.3, 44), wall);
+    box(root, 'boundary-north-west', new Vec3(62, 5, 0.5), new Vec3(-57, 2.3, -68), wall);
+    box(root, 'boundary-north-east', new Vec3(62, 5, 0.5), new Vec3(57, 2.3, -68), wall);
+    box(root, 'boundary-south-west', new Vec3(62, 5, 0.5), new Vec3(-57, 2.3, 68), wall);
+    box(root, 'boundary-south-east', new Vec3(62, 5, 0.5), new Vec3(57, 2.3, 68), wall);
 
-    // Three distinct compounds. Each is enclosed enough to create room
-    // clearing, but has broad north/south entries and lateral rotations.
-    const facilityCentres = [
-        { id: 'A', x: -34, label: 'ADMINISTRATION' },
-        { id: 'B', x: 0, label: 'RESEARCH LAB' },
-        { id: 'C', x: 34, label: 'OPERATIONS' }
+    // Three large facility blocks span the width of the site. Each has
+    // multiple entries, offset internal partitions and close-range cover.
+    const sites = [
+        { id: 'A', label: 'ADMINISTRATION', x: -52 },
+        { id: 'B', label: 'RESEARCH LAB', x: 0 },
+        { id: 'C', label: 'OPERATIONS', x: 52 }
     ] as const;
 
-    for (const site of facilityCentres) {
+    for (const site of sites) {
         const x = site.x;
-        const prefix = site.label.toLowerCase().replaceAll(' ', '-');
+        const p = site.label.toLowerCase().replaceAll(' ', '-');
+        // Each wing is approximately 36 x 34m, with two broad openings
+        // on both long faces and offset side-door openings.
+        box(root, `${p}-north-west`, new Vec3(12, 4.4, 0.5), new Vec3(x - 12, 2, -20), wall);
+        box(root, `${p}-north-east`, new Vec3(12, 4.4, 0.5), new Vec3(x + 12, 2, -20), wall);
+        box(root, `${p}-south-west`, new Vec3(10, 4.4, 0.5), new Vec3(x - 13, 2, 20), wall);
+        box(root, `${p}-south-east`, new Vec3(10, 4.4, 0.5), new Vec3(x + 13, 2, 20), wall);
+        box(root, `${p}-west-upper`, new Vec3(0.5, 4.4, 13), new Vec3(x - 18, 2, -13.5), wall);
+        box(root, `${p}-west-lower`, new Vec3(0.5, 4.4, 9), new Vec3(x - 18, 2, 15.5), wall);
+        box(root, `${p}-east-upper`, new Vec3(0.5, 4.4, 9), new Vec3(x + 18, 2, -15.5), wall);
+        box(root, `${p}-east-lower`, new Vec3(0.5, 4.4, 13), new Vec3(x + 18, 2, 13.5), wall);
 
-        // North and south walls are split to create broad 8m entrances.
-        box(root, `${prefix}-north-west-wall`, new Vec3(9, 4.2, 0.45), new Vec3(x - 8.5, 1.9, -12), wall);
-        box(root, `${prefix}-north-east-wall`, new Vec3(9, 4.2, 0.45), new Vec3(x + 8.5, 1.9, -12), wall);
-        box(root, `${prefix}-south-west-wall`, new Vec3(9, 4.2, 0.45), new Vec3(x - 8.5, 1.9, 12), wall);
-        box(root, `${prefix}-south-east-wall`, new Vec3(9, 4.2, 0.45), new Vec3(x + 8.5, 1.9, 12), wall);
-
-        // Side walls are also split, preventing each compound from becoming
-        // a sealed box while preserving readable entry/exit points.
-        box(root, `${prefix}-west-north-wall`, new Vec3(0.45, 4.2, 8), new Vec3(x - 13, 1.9, -8), wall);
-        box(root, `${prefix}-west-south-wall`, new Vec3(0.45, 4.2, 8), new Vec3(x - 13, 1.9, 8), wall);
-        box(root, `${prefix}-east-north-wall`, new Vec3(0.45, 4.2, 8), new Vec3(x + 13, 1.9, -8), wall);
-        box(root, `${prefix}-east-south-wall`, new Vec3(0.45, 4.2, 8), new Vec3(x + 13, 1.9, 8), wall);
-
-        // Internal structures create distinct sightlines and close-range
-        // clearing without blocking the main site entrances.
-        box(root, `${prefix}-central-security-partition`, new Vec3(0.45, 3.1, 10), new Vec3(x - 5, 1.35, 0), darkWall);
-        box(root, `${prefix}-north-cover`, new Vec3(6, 1.2, 1.5), new Vec3(x + 5, 0.6, -7), cover);
-        box(root, `${prefix}-south-cover`, new Vec3(6, 1.2, 1.5), new Vec3(x - 5, 0.6, 7), cover);
-        box(root, `${prefix}-equipment-block`, new Vec3(2, 2.2, 2), new Vec3(x + 8, 1.1, 1), darkWall);
-        box(root, `${prefix}-support-column`, new Vec3(1.1, 3.6, 1.1), new Vec3(x - 9, 1.8, -5), darkWall);
+        // Internal room divisions are deliberately discontinuous, so players
+        // can clear rooms and rotate through the compound rather than hit dead ends.
+        box(root, `${p}-records-partition`, new Vec3(0.5, 3.2, 12), new Vec3(x - 7, 1.4, -2), darkWall);
+        box(root, `${p}-inner-crosswall-west`, new Vec3(10, 3.2, 0.5), new Vec3(x - 13, 1.4, 8), darkWall);
+        box(root, `${p}-inner-crosswall-east`, new Vec3(8, 3.2, 0.5), new Vec3(x + 14, 1.4, -8), darkWall);
+        box(root, `${p}-equipment-block`, new Vec3(3, 2.4, 3), new Vec3(x + 8, 1.2, 3), darkWall);
+        box(root, `${p}-workbench-north`, new Vec3(7, 1.1, 1.6), new Vec3(x - 1, 0.55, -13), cover);
+        box(root, `${p}-workbench-south`, new Vec3(6, 1.1, 1.6), new Vec3(x + 8, 0.55, 13), cover);
+        box(root, `${p}-security-pillar`, new Vec3(1.2, 3.6, 1.2), new Vec3(x - 13, 1.8, -10), darkWall);
     }
 
-    // The three facilities are separated by open combat courtyards.
-    // Mid-map barriers create broken sightlines and alternate crossings.
-    box(root, 'west-courtyard-barricade-north', new Vec3(7, 1.25, 1.2), new Vec3(-17, 0.625, -23), cover);
-    box(root, 'west-courtyard-barricade-south', new Vec3(7, 1.25, 1.2), new Vec3(-17, 0.625, 23), cover);
-    box(root, 'east-courtyard-barricade-north', new Vec3(7, 1.25, 1.2), new Vec3(17, 0.625, -23), cover);
-    box(root, 'east-courtyard-barricade-south', new Vec3(7, 1.25, 1.2), new Vec3(17, 0.625, 23), cover);
-
-    // Three broad approach lanes. Their staggered security walls prevent
-    // one uninterrupted spawn-to-spawn sightline.
-    for (const x of [-42, 0, 42]) {
-        box(root, `approach-${x}-north-checkpoint`, new Vec3(9, 3.2, 0.5), new Vec3(x, 1.45, -34), darkWall);
-        box(root, `approach-${x}-south-checkpoint`, new Vec3(9, 3.2, 0.5), new Vec3(x, 1.45, 34), darkWall);
-    }
-    box(root, 'central-lane-cover-west', new Vec3(2, 1.4, 5), new Vec3(-5, 0.7, -24), cover);
-    box(root, 'central-lane-cover-east', new Vec3(2, 1.4, 5), new Vec3(5, 0.7, 24), cover);
-    box(root, 'west-rotation-cover', new Vec3(2, 1.4, 8), new Vec3(-52, 0.7, 0), cover);
-    box(root, 'east-rotation-cover', new Vec3(2, 1.4, 8), new Vec3(52, 0.7, 0), cover);
-
-    // Distinct spawn compounds at opposite ends. These are map geometry and
-    // reference points only; team spawning/round logic will be implemented later.
-    box(root, 'south-spawn-back-wall', new Vec3(28, 4, 0.5), new Vec3(0, 1.8, 47), wall);
-    box(root, 'south-spawn-cover-left', new Vec3(5, 1.35, 2), new Vec3(-10, 0.675, 41), cover);
-    box(root, 'south-spawn-cover-right', new Vec3(5, 1.35, 2), new Vec3(10, 0.675, 41), cover);
-    box(root, 'north-spawn-back-wall', new Vec3(28, 4, 0.5), new Vec3(0, 1.8, -47), wall);
-    box(root, 'north-spawn-cover-left', new Vec3(5, 1.35, 2), new Vec3(-10, 0.675, -41), cover);
-    box(root, 'north-spawn-cover-right', new Vec3(5, 1.35, 2), new Vec3(10, 0.675, -41), cover);
-
-    // Facility identity: large overhead identifiers and security markers.
-    // These are deliberately simple greybox markers, not the final art pass.
-    for (const [index, site] of facilityCentres.entries()) {
-        box(root, `site-${site.id}-entry-marker`, new Vec3(5, 0.18, 0.35),
-            new Vec3(site.x, 3.25, -14.5), accent, false);
-        box(root, `site-${site.id}-security-console`, new Vec3(1.6, 1.1, 1),
-            new Vec3(site.x, 0.55, 0), terminalSurface);
-        box(root, `site-${site.id}-screen`, new Vec3(1.1, 0.65, 0.08),
-            new Vec3(site.x, 1.35, -0.22), terminalScreen, false);
-        box(root, `site-${site.id}-status-light`, new Vec3(0.7, 0.08, 0.1),
-            new Vec3(site.x, 1.0, -0.55), terminalAccent, false);
-        // A floor stripe gives each compound a clear visual boundary.
-        box(root, `site-${site.id}-floor-stripe`, new Vec3(12, 0.06, 0.35),
-            new Vec3(site.x, 0.025, 15), accent, false);
+    // Lateral courtyards between compounds: broad enough for long-range
+    // engagements, with staggered hard cover and several crossing options.
+    for (const x of [-26, 26]) {
+        box(root, `courtyard-${x}-north-screen`, new Vec3(10, 2.8, 0.5), new Vec3(x, 1.2, -29), darkWall);
+        box(root, `courtyard-${x}-south-screen`, new Vec3(10, 2.8, 0.5), new Vec3(x, 1.2, 29), darkWall);
+        box(root, `courtyard-${x}-cover-a`, new Vec3(5, 1.25, 1.5), new Vec3(x - 7, 0.625, -4), cover);
+        box(root, `courtyard-${x}-cover-b`, new Vec3(1.5, 1.25, 6), new Vec3(x + 7, 0.625, 8), cover);
     }
 
-    const terminalSites: TerminalSite[] = facilityCentres.map((site) => {
-        const entity = root.findByName(`site-${site.id}-security-console`)!;
+    // Central spine and cross-links. Staggered walls create alternating
+    // long sightlines and close-quarters transitions.
+    box(root, 'spine-north-west-wall', new Vec3(0.5, 4, 20), new Vec3(-9, 1.8, -47), wall);
+    box(root, 'spine-north-east-wall', new Vec3(0.5, 4, 20), new Vec3(9, 1.8, -47), wall);
+    box(root, 'spine-south-west-wall', new Vec3(0.5, 4, 20), new Vec3(-9, 1.8, 47), wall);
+    box(root, 'spine-south-east-wall', new Vec3(0.5, 4, 20), new Vec3(9, 1.8, 47), wall);
+    box(root, 'spine-mid-cover-west', new Vec3(5, 1.4, 2), new Vec3(-4, 0.7, -36), cover);
+    box(root, 'spine-mid-cover-east', new Vec3(5, 1.4, 2), new Vec3(4, 0.7, 36), cover);
+
+    // Outer west/east service routes run almost the full map length and
+    // connect into each cross-corridor at staggered positions.
+    for (const z of [-36, 0, 36]) {
+        box(root, `west-service-gate-${z}`, new Vec3(0.5, 3.6, 9), new Vec3(-72, 1.6, z), darkWall);
+        box(root, `east-service-gate-${z}`, new Vec3(0.5, 3.6, 9), new Vec3(72, 1.6, z), darkWall);
+    }
+    box(root, 'west-service-cover-north', new Vec3(2, 1.35, 7), new Vec3(-80, 0.675, -22), cover);
+    box(root, 'west-service-cover-south', new Vec3(2, 1.35, 7), new Vec3(-80, 0.675, 22), cover);
+    box(root, 'east-service-cover-north', new Vec3(2, 1.35, 7), new Vec3(80, 0.675, -22), cover);
+    box(root, 'east-service-cover-south', new Vec3(2, 1.35, 7), new Vec3(80, 0.675, 22), cover);
+
+    // Side annexes break the silhouette and provide alternate room-clearing
+    // routes; the whole map is intentionally not a repeated rectangular grid.
+    box(root, 'west-annex-north-wall', new Vec3(22, 4, 0.5), new Vec3(-66, 1.8, -48), wall);
+    box(root, 'west-annex-east-wall', new Vec3(0.5, 4, 16), new Vec3(-55, 1.8, -40), wall);
+    box(root, 'west-annex-cover', new Vec3(7, 1.3, 2), new Vec3(-69, 0.65, -34), cover);
+    box(root, 'east-annex-south-wall', new Vec3(22, 4, 0.5), new Vec3(66, 1.8, 48), wall);
+    box(root, 'east-annex-west-wall', new Vec3(0.5, 4, 16), new Vec3(55, 1.8, 40), wall);
+    box(root, 'east-annex-cover', new Vec3(7, 1.3, 2), new Vec3(69, 0.65, 34), cover);
+
+    // Spawn compounds sit at opposite ends of the central spine. Both have
+    // three exits into the outer rotations and central approach lanes.
+    box(root, 'south-spawn-back-wall', new Vec3(34, 4.4, 0.5), new Vec3(0, 2, 62), wall);
+    box(root, 'south-spawn-cover-west', new Vec3(7, 1.35, 2), new Vec3(-15, 0.675, 54), cover);
+    box(root, 'south-spawn-cover-east', new Vec3(7, 1.35, 2), new Vec3(15, 0.675, 54), cover);
+    box(root, 'south-spawn-checkpoint-west', new Vec3(0.5, 3.2, 8), new Vec3(-22, 1.4, 48), darkWall);
+    box(root, 'south-spawn-checkpoint-east', new Vec3(0.5, 3.2, 8), new Vec3(22, 1.4, 48), darkWall);
+    box(root, 'north-spawn-back-wall', new Vec3(34, 4.4, 0.5), new Vec3(0, 2, -62), wall);
+    box(root, 'north-spawn-cover-west', new Vec3(7, 1.35, 2), new Vec3(-15, 0.675, -54), cover);
+    box(root, 'north-spawn-cover-east', new Vec3(7, 1.35, 2), new Vec3(15, 0.675, -54), cover);
+    box(root, 'north-spawn-checkpoint-west', new Vec3(0.5, 3.2, 8), new Vec3(-22, 1.4, -48), darkWall);
+    box(root, 'north-spawn-checkpoint-east', new Vec3(0.5, 3.2, 8), new Vec3(22, 1.4, -48), darkWall);
+
+    // Candidate intelligence terminals are now in separate compounds.
+    const terminalSites: TerminalSite[] = sites.map((site) => {
+        const consoleRoot = new Entity(`blacksite-terminal-site-${site.id}`);
+        consoleRoot.setLocalPosition(site.x, 0, 0);
+        root.addChild(consoleRoot);
+        box(consoleRoot, `terminal-${site.id}-pedestal`, new Vec3(1.8, 1.1, 1),
+            new Vec3(0, 0.55, 0), terminalSurface);
+        box(consoleRoot, `terminal-${site.id}-screen`, new Vec3(1.2, 0.7, 0.08),
+            new Vec3(0, 1.4, -0.22), terminalScreen, false);
+        box(consoleRoot, `terminal-${site.id}-status`, new Vec3(0.8, 0.08, 0.1),
+            new Vec3(0, 1.03, -0.55), terminalAccent, false);
+        box(root, `site-${site.id}-entry-marker`, new Vec3(6, 0.18, 0.4),
+            new Vec3(site.x, 3.15, -22), trim, false);
         return {
             id: site.id,
             label: site.label,
             position: new Vec3(site.x, 0, 0),
-            entity
+            entity: consoleRoot
         };
     });
 
-    // Existing firing targets retained in a dedicated southern practice bay.
+    // Existing practice targets remain south of the live combat lanes.
     const targets: EnvironmentTarget[] = [];
     for (const [index, x] of [-5, 0, 5].entries()) {
         const entity = box(root, `blacksite-target-${index + 1}`, new Vec3(0.72, 1.65, 0.28),
-            new Vec3(x, 0.825, 28), targetSurface);
+            new Vec3(x, 0.825, 32), targetSurface);
         entity.tags.add('shootable-target');
         targets.push({
             entity,
@@ -201,9 +216,8 @@ export function createEnvironment(parent: Entity): EnvironmentInstance {
 
     return {
         root,
-        // Keep the current player on the south side for this development build.
-        spawn: new Vec3(0, 0, 48),
-        defenderSpawn: new Vec3(0, 0, -48),
+        spawn: new Vec3(0, 0, 60),
+        defenderSpawn: new Vec3(0, 0, -60),
         targets,
         terminalSites,
         update(now: number) {
