@@ -8,10 +8,12 @@ import { ProceduralSky } from 'playcanvas/scripts/esm/sky/procedural-sky.mjs';
 
 import { WeaponAudio } from './game/audio';
 import { BulletImpacts } from './game/bullet-impacts';
+import { MuzzleEffects } from './game/muzzle-effects';
 import { CombatSystem } from './game/combat';
 import { createEnvironment } from './game/environment';
 import { createPlayerRig } from './game/player';
 import { GameState } from './game/state';
+import { WeaponViewModel } from './game/weapon-viewmodel';
 import { DEFAULT_WEAPON, WeaponSystem } from './game/weapon';
 import './game.css';
 import './starter.css';
@@ -93,18 +95,8 @@ cameraPivot.addChild(camera);
 const playerRig = createPlayerRig(player, camera);
 const weaponAudio = new WeaponAudio();
 const bulletImpacts = new BulletImpacts(app.root);
-
-const muzzleLight = new Entity('muzzle-flash');
-muzzleLight.addComponent('light', {
-    type: 'point',
-    color: new Color(1, 0.72, 0.36),
-    intensity: 0,
-    range: 5,
-    falloffMode: 1
-});
-muzzleLight.setLocalPosition(0.18, -0.14, -0.55);
-camera.addChild(muzzleLight);
-let muzzleFlashUntil = 0;
+const weaponViewModel = new WeaponViewModel(camera);
+const muzzleEffects = new MuzzleEffects(camera, app.root);
 let recoilPitch = 0;
 let recoilYaw = 0;
 let recoilDirection = 1;
@@ -179,8 +171,8 @@ canvas.addEventListener('pointerdown', (event) => {
     if (!weapon.fire()) return;
 
     weaponAudio.playShot();
-    muzzleLight.light!.intensity = 4.5;
-    muzzleFlashUntil = performance.now() + 55;
+    weaponViewModel.fire();
+    muzzleEffects.fire();
     // Apply recoil to a parent pivot so the first-person controller can keep
     // owning the camera's normal pitch without fighting the weapon kick.
     recoilPitch = Math.min(recoilPitch + 1.15, 5.5);
@@ -238,7 +230,10 @@ const onKeyDown = (event: KeyboardEvent) => {
     if (gameState.current !== 'playing') return;
 
     if (event.code === 'Space') event.preventDefault();
-    if (event.code === 'KeyR' && !event.repeat && weapon.reload()) weaponAudio.playReload();
+    if (event.code === 'KeyR' && !event.repeat && weapon.reload()) {
+        weaponAudio.playReload();
+        weaponViewModel.reload();
+    }
     if (event.code === 'Escape') gameState.transition('paused');
 };
 
@@ -246,6 +241,8 @@ window.addEventListener('keydown', onKeyDown);
 app.on('update', (dt) => {
     const now = performance.now();
     bulletImpacts.update(dt);
+    muzzleEffects.update(dt);
+    weaponViewModel.update(dt);
     weapon.update();
     environment.update(now);
     // Smoothly return the recoil pivot to neutral rather than snapping the view back.
@@ -253,10 +250,6 @@ app.on('update', (dt) => {
     recoilPitch *= recovery;
     recoilYaw *= recovery;
     cameraPivot.setLocalEulerAngles(recoilPitch, recoilYaw, 0);
-    if (muzzleFlashUntil > 0 && now >= muzzleFlashUntil) {
-        muzzleLight.light!.intensity = 0;
-        muzzleFlashUntil = 0;
-    }
 });
 
 app.on('destroy', () => {
@@ -264,6 +257,8 @@ app.on('destroy', () => {
     unsubscribeWeapon();
     playerRig.destroy();
     weaponAudio.destroy();
+    weaponViewModel.destroy();
+    muzzleEffects.destroy();
     bulletImpacts.destroy();
     environment.root.destroy();
     window.removeEventListener('keydown', onKeyDown);
