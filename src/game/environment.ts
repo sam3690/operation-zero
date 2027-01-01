@@ -15,12 +15,13 @@ export type EnvironmentInstance = {
     update(now: number): void;
 };
 
-function material(hex: string, metalness = 0.08, gloss = 38): StandardMaterial {
+function material(hex: string): StandardMaterial {
     const surface = new StandardMaterial();
     surface.diffuse = new Color().fromString(hex);
-    surface.useMetalness = true;
-    surface.metalness = metalness;
-    surface.gloss = gloss;
+    // This first-pass greybox must remain visible regardless of scene lighting.
+    // We can switch to physically lit materials once the environment lighting
+    // and art pass are built and validated.
+    surface.useLighting = false;
     surface.update();
     return surface;
 }
