@@ -1,7 +1,6 @@
 import {
     AppBase, AppOptions, Asset, AssetListLoader, CameraComponentSystem, CollisionComponentSystem,
-    Color, ContainerHandler, Entity, FILLMODE_FILL_WINDOW, Keyboard, LightComponentSystem, Mouse,
-    KEY_A, KEY_D, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_S, KEY_SHIFT, KEY_SPACE, KEY_UP, KEY_W,
+    Color, ContainerHandler, Entity, FILLMODE_FILL_WINDOW, LightComponentSystem,
     RenderComponentSystem, RESOLUTION_AUTO, RigidBodyComponentSystem, ScriptComponentSystem,
     SHADOW_PCF5_32F, TextureHandler, TONEMAP_ACES2, Vec3, WasmModule, createGraphicsDevice
 } from 'playcanvas';
@@ -30,8 +29,6 @@ device.maxPixelRatio = Math.min(window.devicePixelRatio, 2);
 
 const options = new AppOptions();
 options.graphicsDevice = device;
-options.keyboard = new Keyboard(window);
-options.mouse = new Mouse(canvas);
 options.componentSystems = [
     RenderComponentSystem, CameraComponentSystem, LightComponentSystem,
     ScriptComponentSystem, CollisionComponentSystem, RigidBodyComponentSystem
@@ -40,7 +37,6 @@ options.resourceHandlers = [TextureHandler, ContainerHandler];
 
 const app = new AppBase(canvas);
 app.init(options);
-const keyboard = app.keyboard!;
 app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(RESOLUTION_AUTO);
 
@@ -190,50 +186,7 @@ const onKeyDown = (event: KeyboardEvent) => {
 };
 window.addEventListener('keydown', onKeyDown);
 
-const moveDirection = new Vec3();
-const forward = new Vec3();
-const right = new Vec3();
-const groundEnd = new Vec3();
-
 app.on('update', () => weapon.update());
-
-// Keep the shipped controller for pointer-locked camera look. Movement is handled
-// from the explicitly configured AppBase keyboard so it does not depend on the
-// controller's private keyboard source or canvas focus quirks.
-app.on('postUpdate', () => {
-    if (gameState.current !== 'playing' || !player.rigidbody) return;
-
-    const horizontal = Number(keyboard.isPressed(KEY_D) || keyboard.isPressed(KEY_RIGHT))
-        - Number(keyboard.isPressed(KEY_A) || keyboard.isPressed(KEY_LEFT));
-    const vertical = Number(keyboard.isPressed(KEY_W) || keyboard.isPressed(KEY_UP))
-        - Number(keyboard.isPressed(KEY_S) || keyboard.isPressed(KEY_DOWN));
-
-    forward.copy(camera.forward);
-    forward.y = 0;
-    if (forward.lengthSq() > 0) forward.normalize();
-    right.copy(camera.right);
-    right.y = 0;
-    if (right.lengthSq() > 0) right.normalize();
-
-    moveDirection.set(0, 0, 0);
-    moveDirection.add(right.clone().mulScalar(horizontal));
-    moveDirection.add(forward.clone().mulScalar(vertical));
-    if (moveDirection.lengthSq() > 1) moveDirection.normalize();
-
-    const velocity = player.rigidbody.linearVelocity.clone();
-    const speed = keyboard.isPressed(KEY_SHIFT) ? 8.25 : 5.5;
-    velocity.x = moveDirection.x * speed;
-    velocity.z = moveDirection.z * speed;
-    player.rigidbody.linearVelocity = velocity;
-
-    if (keyboard.wasPressed(KEY_SPACE)) {
-        const position = player.getPosition();
-        groundEnd.copy(position);
-        groundEnd.y -= 1.1;
-        const grounded = !!app.systems.rigidbody.raycastFirst(position, groundEnd);
-        if (grounded) player.rigidbody.applyImpulse(0, 650, 0);
-    }
-});
 
 app.on('destroy', () => {
     unsubscribeState();
