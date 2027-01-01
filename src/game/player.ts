@@ -20,7 +20,7 @@ export function createPlayerRig(player: Entity, camera: Entity): PlayerRig {
                 speedGround: 50,
                 speedAir: 5,
                 sprintMult: 1.5,
-                jumpForce: 650
+                jumpForce: 350
             }
         });
     };

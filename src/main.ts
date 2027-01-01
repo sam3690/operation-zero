@@ -15,6 +15,7 @@ import './game.css';
 import './starter.css';
 
 const LEVEL_URL = './level.glb';
+const PLAYER_CAPSULE_HEIGHT = 1.8;
 
 WasmModule.setConfig('Ammo', {
     glueUrl: './ammo/ammo.wasm.js',
@@ -37,6 +38,10 @@ options.resourceHandlers = [TextureHandler, ContainerHandler];
 
 const app = new AppBase(canvas);
 app.init(options);
+const rigidbodySystem = app.systems.rigidbody;
+if (!rigidbodySystem) throw new Error('Rigid body component system is required.');
+// Build Ammo's physics world before collision components try to create their shapes.
+rigidbodySystem.onLibraryLoaded();
 app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(RESOLUTION_AUTO);
 
@@ -71,9 +76,9 @@ app.root.addChild(fill);
 
 const environment = createEnvironment(level, app.root);
 const player = new Entity('player');
-player.addComponent('collision', { type: 'capsule', radius: 0.45, height: 1.8 });
+player.addComponent('collision', { type: 'capsule', radius: 0.45, height: PLAYER_CAPSULE_HEIGHT });
 player.addComponent('rigidbody', { type: 'dynamic', mass: 80, angularFactor: Vec3.ZERO });
-player.setPosition(environment.spawn);
+player.setPosition(environment.spawn.clone().add(new Vec3(0, PLAYER_CAPSULE_HEIGHT / 2, 0)));
 app.root.addChild(player);
 
 const camera = new Entity('camera');
@@ -177,94 +182,16 @@ document.addEventListener('visibilitychange', () => {
     if (document.hidden && gameState.current === 'playing') gameState.transition('paused');
 });
 
-// Use browser keyboard events for movement. This deliberately avoids depending
-// on an AppBase keyboard device or the controller's private keyboard source.
-const pressedKeys = new Set<string>();
-let jumpRequested = false;
-
-const movementKeys = new Set([
-    'KeyW', 'KeyA', 'KeyS', 'KeyD',
-    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-    'ShiftLeft', 'ShiftRight', 'Space'
-]);
-
 const onKeyDown = (event: KeyboardEvent) => {
     if (gameState.current !== 'playing') return;
 
-    if (movementKeys.has(event.code)) {
-        event.preventDefault();
-        if (event.code === 'Space' && !event.repeat) jumpRequested = true;
-        pressedKeys.add(event.code);
-    }
+    if (event.code === 'Space') event.preventDefault();
     if (event.code === 'KeyR' && !event.repeat) weapon.reload();
     if (event.code === 'Escape') gameState.transition('paused');
 };
 
-const onKeyUp = (event: KeyboardEvent) => {
-    pressedKeys.delete(event.code);
-};
-
-const clearPressedKeys = () => {
-    pressedKeys.clear();
-    jumpRequested = false;
-};
-
 window.addEventListener('keydown', onKeyDown);
-window.addEventListener('keyup', onKeyUp);
-window.addEventListener('blur', clearPressedKeys);
-
-// Camera look remains with FirstPersonController. Movement is applied directly
-// to the dynamic player rigidbody using the camera's horizontal facing direction.
-const forward = new Vec3();
-const right = new Vec3();
-const movement = new Vec3();
-const playerVelocity = new Vec3();
-const groundFrom = new Vec3();
-const groundTo = new Vec3();
-
-app.on('update', () => {
-    weapon.update();
-
-    if (gameState.current !== 'playing' || !player.rigidbody) return;
-
-    const horizontal =
-        Number(pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight')) -
-        Number(pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft'));
-    const vertical =
-        Number(pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp')) -
-        Number(pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown'));
-
-    forward.copy(camera.forward);
-    forward.y = 0;
-    if (forward.lengthSq() > 0) forward.normalize();
-
-    right.copy(camera.right);
-    right.y = 0;
-    if (right.lengthSq() > 0) right.normalize();
-
-    movement.set(0, 0, 0);
-    movement.add(right.clone().mulScalar(horizontal));
-    movement.add(forward.clone().mulScalar(vertical));
-    if (movement.lengthSq() > 1) movement.normalize();
-
-    const sprinting = pressedKeys.has('ShiftLeft') || pressedKeys.has('ShiftRight');
-    const speed = sprinting ? 9 : 5.5;
-
-    playerVelocity.copy(player.rigidbody.linearVelocity);
-    playerVelocity.x = movement.x * speed;
-    playerVelocity.z = movement.z * speed;
-    player.rigidbody.linearVelocity = playerVelocity;
-
-    if (jumpRequested) {
-        const position = player.getPosition();
-        groundFrom.copy(position);
-        groundTo.copy(position);
-        groundTo.y -= 1.15;
-        const grounded = !!app.systems.rigidbody.raycastFirst(groundFrom, groundTo);
-        if (grounded) player.rigidbody.applyImpulse(0, 650, 0);
-        jumpRequested = false;
-    }
-});
+app.on('update', () => weapon.update());
 
 app.on('destroy', () => {
     unsubscribeState();
@@ -272,8 +199,6 @@ app.on('destroy', () => {
     playerRig.destroy();
     environment.root.destroy();
     window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('keyup', onKeyUp);
-    window.removeEventListener('blur', clearPressedKeys);
 });
 
 app.start();
