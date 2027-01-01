@@ -9,6 +9,8 @@ import { ProceduralSky } from 'playcanvas/scripts/esm/sky/procedural-sky.mjs';
 import { CombatSystem, CombatTarget } from './game/combat';
 import { createEnvironment } from './game/environment';
 import { createPlayerRig } from './game/player';
+import { createTrainingRange } from './game/training-range';
+import { WeaponAudio } from './game/audio';
 import { GameState } from './game/state';
 import { DEFAULT_WEAPON, WeaponSystem } from './game/weapon';
 import './game.css';
@@ -86,6 +88,20 @@ camera.addComponent('camera', { fov: 78, toneMapping: TONEMAP_ACES2 });
 camera.setLocalPosition(0, 0.65, 0);
 player.addChild(camera);
 const playerRig = createPlayerRig(player, camera);
+const trainingRange = createTrainingRange(app.root, environment.spawn);
+const weaponAudio = new WeaponAudio();
+
+const muzzleLight = new Entity('muzzle-flash');
+muzzleLight.addComponent('light', {
+    type: 'point',
+    color: new Color(1, 0.72, 0.36),
+    intensity: 0,
+    range: 5,
+    falloffMode: 1
+});
+muzzleLight.setLocalPosition(0.18, -0.14, -0.55);
+camera.addChild(muzzleLight);
+let muzzleFlashUntil = 0;
 
 const gameState = new GameState();
 const weapon = new WeaponSystem(DEFAULT_WEAPON);
@@ -102,7 +118,8 @@ const hud = {
     card: document.getElementById('card')!,
     title: document.getElementById('card-title')!,
     hint: document.getElementById('card-hint')!,
-    reload: document.getElementById('reload-hint')!
+    reload: document.getElementById('reload-hint')!,
+    hit: document.getElementById('hit-feedback')!
 };
 
 const renderState = (phase: string, title: string, hint: string) => {
@@ -155,7 +172,38 @@ canvas.addEventListener('pointerdown', (event) => {
         start(event);
         return;
     }
-    weapon.fire();
+    if (!weapon.fire()) return;
+
+    weaponAudio.playShot();
+    muzzleLight.light!.intensity = 4.5;
+    muzzleFlashUntil = performance.now() + 55;
+
+    const start = camera.getPosition().clone();
+    const end = start.clone().add(camera.forward.clone().mulScalar(80));
+    const hits = rigidbodySystem.raycastAll(start, end, {
+        filterCallback: (entity: Entity) => entity !== player
+    });
+    hits.sort((a, b) => a.hitFraction - b.hitFraction);
+
+    // The first physical surface blocks the shot. Only damage a target if it is
+    // the nearest hit, so walls and cover cannot be shot through.
+    const hit = hits[0];
+    if (hit) {
+        const target = trainingRange.targetByEntity.get(hit.entity);
+        if (target && target.health.alive) {
+            const result = combat.applyHit(target.health, 34);
+            weaponAudio.playHit();
+            target.entity.render!.material = target.hitMaterial;
+            target.flashUntil = performance.now() + 110;
+            hud.hit.classList.add('visible');
+            window.setTimeout(() => hud.hit.classList.remove('visible'), 110);
+
+            if (result.eliminated) {
+                target.entity.enabled = false;
+                target.respawnAt = performance.now() + 4000;
+            }
+        }
+    }
 });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
@@ -191,12 +239,22 @@ const onKeyDown = (event: KeyboardEvent) => {
 };
 
 window.addEventListener('keydown', onKeyDown);
-app.on('update', () => weapon.update());
+app.on('update', () => {
+    const now = performance.now();
+    weapon.update();
+    trainingRange.update(now);
+    if (muzzleFlashUntil > 0 && now >= muzzleFlashUntil) {
+        muzzleLight.light!.intensity = 0;
+        muzzleFlashUntil = 0;
+    }
+});
 
 app.on('destroy', () => {
     unsubscribeState();
     unsubscribeWeapon();
     playerRig.destroy();
+    weaponAudio.destroy();
+    trainingRange.root.destroy();
     environment.root.destroy();
     window.removeEventListener('keydown', onKeyDown);
 });
