@@ -15,8 +15,10 @@ type Spark = {
 export class BulletImpacts {
     private readonly material = new StandardMaterial();
     private readonly sparks: Spark[] = [];
+    private readonly parent: Entity;
 
-    constructor(private readonly parent: Entity) {
+    constructor(parent: Entity) {
+        this.parent = parent;
         this.material.diffuse = new Color(1, 0.48, 0.12);
         this.material.emissive = new Color(1, 0.22, 0.035);
         this.material.emissiveIntensity = 1.8;
