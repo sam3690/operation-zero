@@ -53,6 +53,29 @@ export class WeaponAudio {
         body.stop(now + 0.13);
     }
 
+    playReload(): void {
+        this.unlock();
+        const context = this.context;
+        if (!context) return;
+        const now = context.currentTime;
+
+        // Two short, descending metallic clicks give reloads a clear local cue.
+        for (const [offset, frequency] of [[0, 920], [0.16, 620]] as const) {
+            const tone = context.createOscillator();
+            const gain = context.createGain();
+            tone.type = 'square';
+            tone.frequency.setValueAtTime(frequency, now + offset);
+            tone.frequency.exponentialRampToValueAtTime(frequency * 0.52, now + offset + 0.075);
+            gain.gain.setValueAtTime(0.0001, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.055, now + offset + 0.008);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.09);
+            tone.connect(gain);
+            gain.connect(context.destination);
+            tone.start(now + offset);
+            tone.stop(now + offset + 0.1);
+        }
+    }
+
     playHit(): void {
         this.unlock();
         const context = this.context;
