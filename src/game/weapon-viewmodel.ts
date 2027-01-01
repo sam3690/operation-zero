@@ -4,7 +4,6 @@ function material(color: string, metalness = 0): StandardMaterial {
     const result = new StandardMaterial();
     result.diffuse = new Color().fromString(color);
     result.metalness = metalness;
-    result.roughness = 0.58;
     result.update();
     return result;
 }
