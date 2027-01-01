@@ -93,9 +93,9 @@ export function createTrainingRange(parent: Entity, spawn: Vec3): TrainingRangeI
     const targets: TrainingDummy[] = [];
     const targetByEntity = new Map<Entity, TrainingDummy>();
     const targetPositions = [
-        new Vec3(spawn.x - 3.2, spawn.y + 1.05, spawn.z - 15),
-        new Vec3(spawn.x, spawn.y + 1.05, spawn.z - 15),
-        new Vec3(spawn.x + 3.2, spawn.y + 1.05, spawn.z - 15)
+        new Vec3(spawn.x - 3.2, spawn.y + 1.55, spawn.z - 15),
+        new Vec3(spawn.x, spawn.y + 1.55, spawn.z - 15),
+        new Vec3(spawn.x + 3.2, spawn.y + 1.55, spawn.z - 15)
     ];
 
     targetPositions.forEach((position, index) => {
