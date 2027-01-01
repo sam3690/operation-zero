@@ -19,7 +19,6 @@ import { WeaponViewModel } from './game/weapon-viewmodel';
 import './game.css';
 import './starter.css';
 
-const LEVEL_URL = './level.glb';
 const PLAYER_CAPSULE_HEIGHT = 1.8;
 
 WasmModule.setConfig('Ammo', {
@@ -63,9 +62,8 @@ const resize = () => app.resizeCanvas();
 window.addEventListener('resize', resize);
 app.on('destroy', () => window.removeEventListener('resize', resize));
 
-const level = new Asset('level', 'container', { url: LEVEL_URL });
 const weaponAsset = new Asset('K74A Rifle', 'container', { url: './assets/K74A_Rifle.glb' });
-await new Promise<void>((resolve) => new AssetListLoader([level, weaponAsset], app.assets).load(() => resolve()));
+await new Promise<void>((resolve) => new AssetListLoader([weaponAsset], app.assets).load(() => resolve()));
 if (!weaponAsset.resource) {
     throw new Error('K74A rifle failed to load. Place K74A_Rifle.glb in public/assets/.');
 }
@@ -92,7 +90,7 @@ fill.addComponent('light', {
 fill.setEulerAngles(60, -30, 0);
 app.root.addChild(fill);
 
-const environment = createEnvironment(level, app.root);
+const environment = createEnvironment(app.root);
 const player = new Entity('player');
 player.addComponent('collision', { type: 'capsule', radius: 0.45, height: PLAYER_CAPSULE_HEIGHT });
 player.addComponent('rigidbody', { type: 'dynamic', mass: 80, angularFactor: Vec3.ZERO });
