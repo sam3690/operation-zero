@@ -7,9 +7,9 @@ export type GameStateSnapshot = {
 
 const TRANSITIONS: Record<GamePhase, GamePhase[]> = {
     booting: ['ready'],
-    ready: ['playing'],
+    ready: ['playing', 'blocked'],
     playing: ['paused', 'blocked'],
-    paused: ['playing'],
+    paused: ['playing', 'blocked'],
     blocked: ['playing', 'paused']
 };
 
