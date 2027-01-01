@@ -1,8 +1,8 @@
 import type { Asset, ContainerResource, Entity, Vec3 } from 'playcanvas';
 
 /**
- * First-person K74A viewmodel. The rifle keeps its authored body animations;
- * magazine removal and replacement are staged independently in camera space.
+ * First-person K74A viewmodel. Magazine props mirror the rifle animation while
+ * attached, then removal and replacement are staged independently in camera space.
  */
 export class WeaponViewModel {
     private readonly root: Entity;
@@ -55,14 +55,14 @@ export class WeaponViewModel {
         this.layer = baseLayer;
 
         this.magazines = [
-            this.createMagazineProp(container, camera, 'K74A magazine A'),
-            this.createMagazineProp(container, camera, 'K74A magazine B')
+            this.createMagazineProp(container, camera, 'K74A magazine A', loopingClips),
+            this.createMagazineProp(container, camera, 'K74A magazine B', loopingClips)
         ];
-        this.setMagazineVisible(this.magazines[0], true);
+        this.setMagazineVisible(this.magazines[0], false);
         this.setMagazineLoaded(this.magazines[0], true);
         this.setMagazineVisible(this.magazines[1], false);
         this.setMagazineLoaded(this.magazines[1], true);
-        this.setMagazineMeshesVisible(this.root, false);
+        this.setMagazineMeshesVisible(this.root, true);
         this.layer.play('Idle');
     }
 
@@ -95,6 +95,7 @@ export class WeaponViewModel {
         if (this.actionRemaining <= 0) {
             this.currentAction = null;
             this.layer.transition('Idle', 0.12);
+            for (const magazine of this.magazines) magazine.layer.transition('Idle', 0.12);
         }
     }
 
@@ -104,11 +105,27 @@ export class WeaponViewModel {
         this.magazines[1].root.destroy();
     }
 
-    private createMagazineProp(container: ContainerResource, camera: Entity, name: string): MagazineProp {
+    private createMagazineProp(
+        container: ContainerResource,
+        camera: Entity,
+        name: string,
+        loopingClips: Set<string>
+    ): MagazineProp {
         const root = container.instantiateRenderEntity();
         root.name = name;
         this.setWeaponTransform(root);
         camera.addChild(root);
+
+        root.addComponent('anim', { activate: true });
+        const animation = root.anim;
+        if (!animation) throw new Error('PlayCanvas AnimComponentSystem is required for magazine props.');
+        for (const clipAsset of container.animations) {
+            const track = clipAsset.resource;
+            if (track) animation.assignAnimation(track.name, track, undefined, 1, loopingClips.has(track.name));
+        }
+        const layer = animation.baseLayer;
+        if (!layer) throw new Error('PlayCanvas did not create a magazine animation base layer.');
+        layer.play('Idle');
 
         const magazineBone = this.findEntity(root, (entity) => entity.name === 'Magazine');
         if (!magazineBone) throw new Error('K74A GLB is missing the Magazine skeleton joint.');
@@ -131,9 +148,12 @@ export class WeaponViewModel {
 
         return {
             root,
+            layer,
             baseRootPosition: root.getLocalPosition().clone(),
             visible: false,
-            loaded: true
+            loaded: true,
+            detached: false,
+            ejectionPower: 0
         };
     }
 
@@ -147,8 +167,13 @@ export class WeaponViewModel {
         this.setMagazineVisible(oldMagazine, true);
         this.setMagazineVisible(newMagazine, false);
         this.setMagazineLoaded(newMagazine, true);
+        this.setMagazineMeshesVisible(this.root, false);
         oldMagazine.root.setLocalPosition(oldMagazine.baseRootPosition);
         newMagazine.root.setLocalPosition(newMagazine.baseRootPosition);
+        oldMagazine.detached = false;
+        oldMagazine.ejectionPower = 0;
+        oldMagazine.root.anim!.enabled = true;
+        newMagazine.root.anim!.enabled = true;
         this.magazineSwapElapsed = 0;
     }
 
@@ -170,25 +195,36 @@ export class WeaponViewModel {
             this.baseWeaponPosition.z
         );
 
-        // Throw the detached magazine hard across camera-space +X (screen
-        // right). Keep its vertical travel nearly flat so the ejection cannot
-        // read as a simple drop. The large lateral displacement carries it
-        // completely beyond the right edge before it is hidden.
-        const extraction = easeOut(clamp(t / 0.06));
-        const flight = easeOut(clamp((t - 0.025) / 0.24));
+        const weaponPosition = this.root.getLocalPosition();
+        const weaponAngles = this.root.getLocalEulerAngles();
+        oldMagazine.root.setLocalPosition(weaponPosition);
+        oldMagazine.root.setLocalEulerAngles(weaponAngles);
+        newMagazine.root.setLocalPosition(weaponPosition);
+        newMagazine.root.setLocalEulerAngles(weaponAngles);
+
+        const releaseTime = 0.075;
+        if (t >= releaseTime && !oldMagazine.detached) {
+            oldMagazine.detached = true;
+            oldMagazine.ejectionPower = impulse;
+            oldMagazine.root.anim!.enabled = false;
+        }
+        const flightTime = Math.max(0, t - releaseTime);
+        const ejectionDistance = 8 * oldMagazine.ejectionPower * flightTime;
+        const forwardDistance = 8.5 * oldMagazine.ejectionPower * flightTime;
+        const flight = easeOut(clamp(flightTime / 0.22));
         oldMagazine.root.setLocalPosition(
-            oldMagazine.baseRootPosition.x + 3.6 * flight,
-            oldMagazine.baseRootPosition.y - 0.035 * extraction - 0.07 * flight,
-            oldMagazine.baseRootPosition.z + 0.12 + 0.18 * flight
+            weaponPosition.x + ejectionDistance,
+            weaponPosition.y + 0.8 * oldMagazine.ejectionPower * flightTime - 1.8 * flightTime * flightTime,
+            weaponPosition.z - forwardDistance
         );
         oldMagazine.root.setLocalEulerAngles(
-            18 + 300 * flight,
-            90 - 130 * flight,
-            -12 + 240 * flight
+            18 * oldMagazine.ejectionPower + 300 * oldMagazine.ejectionPower * flight,
+            weaponAngles.y - 130 * flight,
+            weaponAngles.z + 240 * oldMagazine.ejectionPower * flight
         );
 
-        // Let the magazine travel well clear of the weapon before hiding it.
-        if (t >= 0.92 && oldMagazine.visible) {
+        // Hide it only after the twist-driven throw has cleared the right edge.
+        if (ejectionDistance >= 3.6 && oldMagazine.visible) {
             this.setMagazineVisible(oldMagazine, false);
         }
 
@@ -200,17 +236,19 @@ export class WeaponViewModel {
         }
         const drawOffset = 1 - draw;
         newMagazine.root.setLocalPosition(
-            newMagazine.baseRootPosition.x + 0.48 * drawOffset,
-            newMagazine.baseRootPosition.y - 0.86 * drawOffset,
-            newMagazine.baseRootPosition.z + 0.34 * drawOffset
+            weaponPosition.x + 0.48 * drawOffset,
+            weaponPosition.y - 0.86 * drawOffset,
+            weaponPosition.z + 0.34 * drawOffset
         );
         newMagazine.root.setLocalEulerAngles(
-            30 * drawOffset,
-            90 + 22 * drawOffset,
-            -34 * drawOffset
+            weaponAngles.x + 30 * drawOffset,
+            weaponAngles.y + 22 * drawOffset,
+            weaponAngles.z - 34 * drawOffset
         );
 
         if (t >= 2.22) {
+            this.setMagazineVisible(newMagazine, false);
+            this.setMagazineMeshesVisible(this.root, true);
             newMagazine.root.setLocalPosition(newMagazine.baseRootPosition);
             newMagazine.root.setLocalEulerAngles(0, 90, 0);
             this.root.setLocalPosition(this.baseWeaponPosition);
@@ -272,15 +310,20 @@ export class WeaponViewModel {
         if (duration === undefined) throw new Error(`K74A animation clip "${name}" was not loaded.`);
         this.currentAction = name;
         this.actionRemaining = duration;
+        for (const magazine of this.magazines) magazine.root.anim!.enabled = true;
         this.layer.transition(name, 0.06);
+        for (const magazine of this.magazines) magazine.layer.transition(name, 0.06);
     }
 }
 
 type MagazineProp = {
     root: Entity;
+    layer: NonNullable<NonNullable<Entity['anim']>['baseLayer']>;
     baseRootPosition: Vec3;
     visible: boolean;
     loaded: boolean;
+    detached: boolean;
+    ejectionPower: number;
 };
 
 function clamp(value: number): number {
