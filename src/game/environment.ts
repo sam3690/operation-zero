@@ -67,7 +67,19 @@ export function createEnvironment(parent: Entity): EnvironmentInstance {
     const targetSurface = material('#aab4b8', 0.35, 62);
 
     // Continuous foundation and perimeter. Dimensions are metres.
-    box(root, 'blacksite-floor', new Vec3(18, 0.4, 64), new Vec3(0, -0.2, -10), floor);
+    // Keep the visible floor and its physics collider separate: the collider
+    // uses explicit half-extents on an unscaled entity, avoiding any ambiguity
+    // about how primitive render scale is propagated into Ammo.
+    box(root, 'blacksite-floor', new Vec3(18, 0.4, 64), new Vec3(0, -0.2, -10), floor, false);
+
+    const floorCollider = new Entity('blacksite-floor-collider');
+    floorCollider.setLocalPosition(0, -0.2, -10);
+    root.addChild(floorCollider);
+    floorCollider.addComponent('collision', {
+        type: 'box',
+        halfExtents: new Vec3(9, 0.2, 32)
+    });
+    floorCollider.addComponent('rigidbody', { type: 'static' });
     box(root, 'west-perimeter', new Vec3(0.35, 3.6, 64), new Vec3(-9, 1.6, -10), wall);
     box(root, 'east-perimeter', new Vec3(0.35, 3.6, 64), new Vec3(9, 1.6, -10), wall);
     box(root, 'south-perimeter', new Vec3(18, 3.6, 0.35), new Vec3(0, 1.6, 22), wall);
