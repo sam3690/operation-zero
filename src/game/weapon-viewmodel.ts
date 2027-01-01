@@ -39,7 +39,12 @@ export class WeaponViewModel {
 
             const name = track.name;
             this.clips.set(name, track.duration);
-            animation.baseLayer.assignAnimation(name, track, 1, loopingClips.has(name));
+            animation.assignAnimation(name, track, undefined, 1, loopingClips.has(name));
+        }
+
+        const baseLayer = animation.baseLayer;
+        if (!baseLayer) {
+            throw new Error('PlayCanvas did not create the K74A animation base layer.');
         }
 
         const requiredClips = ['Idle', 'Fire_Single', 'Reload', 'Inspect'];
@@ -48,7 +53,7 @@ export class WeaponViewModel {
             throw new Error(`K74A rifle is missing required animation clips: ${missing.join(', ')}`);
         }
 
-        this.layer = animation.baseLayer;
+        this.layer = baseLayer;
         this.layer.play('Idle');
     }
 
