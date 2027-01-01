@@ -16,7 +16,7 @@ export function createPlayerRig(player: Entity, camera: Entity): PlayerRig {
             properties: {
                 camera,
                 jumpForce: 650,
-                speedGround: 5.5
+                speedGround: 55
             }
         });
     };
