@@ -11,8 +11,10 @@ export class CombatTarget implements Damageable {
     health: number;
     readonly maxHealth: number;
     alive = true;
+    readonly id: string;
 
-    constructor(readonly id: string, maxHealth = 100) {
+    constructor(id: string, maxHealth = 100) {
+        this.id = id;
         this.maxHealth = maxHealth;
         this.health = maxHealth;
     }
