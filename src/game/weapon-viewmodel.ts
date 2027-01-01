@@ -154,34 +154,52 @@ export class WeaponViewModel {
         this.magazineSwapElapsed += dt;
         const oldMagazine = this.magazines[this.activeMagazine];
         const newMagazine = this.magazines[this.pendingMagazine];
+        const t = this.magazineSwapElapsed;
 
-        // 0.20–0.95s: pull the empty magazine down, then throw it down-left.
-        const remove = easeInOut(clamp((this.magazineSwapElapsed - 0.20) / 0.75));
-        const toss = clamp((this.magazineSwapElapsed - 0.56) / 0.39);
+        // Pull the empty magazine clear of the magwell, then release it.
+        const release = easeInOut(clamp((t - 0.18) / 0.48));
+        const fall = easeInOut(clamp((t - 0.48) / 0.92));
         oldMagazine.root.setLocalPosition(
-            oldMagazine.baseRootPosition.x - 0.62 * toss,
-            oldMagazine.baseRootPosition.y - 0.72 * remove,
-            oldMagazine.baseRootPosition.z + 0.12 * toss
+            oldMagazine.baseRootPosition.x - 0.12 - 0.78 * fall,
+            oldMagazine.baseRootPosition.y - 0.18 - 1.28 * fall,
+            oldMagazine.baseRootPosition.z + 0.10 + 0.24 * fall
+        );
+        // A loose magazine tumbles as it is thrown away, rather than sliding
+        // sideways as a rigid UI prop.
+        oldMagazine.root.setLocalEulerAngles(
+            18 + 118 * fall,
+            90 - 38 * fall,
+            -12 - 74 * fall
         );
 
-        // Hide the discarded magazine before the replacement appears.
-        if (this.magazineSwapElapsed >= 1.02 && oldMagazine.visible) {
+        // Keep the discarded mag visible through the start of its fall.
+        if (t >= 1.48 && oldMagazine.visible) {
             this.setMagazineVisible(oldMagazine, false);
         }
 
-        // 1.10–1.95s: draw a loaded spare from low/right (belt area) and seat it.
-        const draw = easeOut(clamp((this.magazineSwapElapsed - 1.10) / 0.85));
-        if (this.magazineSwapElapsed >= 1.10 && !newMagazine.visible) {
+        // Draw the loaded spare from low/right, rotate it into alignment,
+        // then push it firmly up into the receiver.
+        const draw = easeOut(clamp((t - 1.30) / 0.92));
+        if (t >= 1.30 && !newMagazine.visible) {
             this.setMagazineVisible(newMagazine, true);
         }
+        const drawOffset = 1 - draw;
         newMagazine.root.setLocalPosition(
-            newMagazine.baseRootPosition.x + 0.48 * (1 - draw),
-            newMagazine.baseRootPosition.y - 0.82 * (1 - draw),
-            newMagazine.baseRootPosition.z + 0.32 * (1 - draw)
+            newMagazine.baseRootPosition.x + 0.54 * drawOffset,
+            newMagazine.baseRootPosition.y - 0.92 * drawOffset,
+            newMagazine.baseRootPosition.z + 0.38 * drawOffset
+        );
+        newMagazine.root.setLocalEulerAngles(
+            24 * drawOffset,
+            90 + 18 * drawOffset,
+            -28 * drawOffset
         );
 
-        if (this.magazineSwapElapsed >= 2.02) {
+        // Magazine seats at 2.22s. Keep the action lock until the authored
+        // reload clip finishes, but commit ammunition at this exact point.
+        if (t >= 2.22) {
             newMagazine.root.setLocalPosition(newMagazine.baseRootPosition);
+            newMagazine.root.setLocalEulerAngles(0, 90, 0);
             this.activeMagazine = this.pendingMagazine;
             this.magazineSwapElapsed = -1;
         }
