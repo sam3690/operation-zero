@@ -126,6 +126,9 @@ const unsubscribeWeapon = weapon.subscribe(({ name, magazine, reserve, reloading
 let wasLocked = false;
 const requestMouseCapture = () => {
     try {
+        // KeyboardMouseSource listens on the canvas itself. Give it keyboard focus
+        // before requesting pointer lock so WASD/arrow key events reach the source.
+        canvas.focus({ preventScroll: true });
         void canvas.requestPointerLock().catch(() => {
             if (gameState.current !== 'blocked') gameState.transition('blocked');
         });
