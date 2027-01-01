@@ -86,12 +86,55 @@ export function createEnvironment(parent: Entity): EnvironmentInstance {
     box(root, 'south-perimeter', new Vec3(18, 3.6, 0.35), new Vec3(0, 1.6, 22), wall);
     box(root, 'north-perimeter', new Vec3(18, 3.6, 0.35), new Vec3(0, 1.6, -42), wall);
 
-    // Zone dividers leave a six-metre central passage between each section.
-    for (const [index, z] of [7, -7, -21, -34].entries()) {
-        box(root, `divider-${index}-west`, new Vec3(5.8, 3.2, 0.3), new Vec3(-6.1, 1.4, z), wall);
-        box(root, `divider-${index}-east`, new Vec3(5.8, 3.2, 0.3), new Vec3(6.1, 1.4, z), wall);
-        box(root, `door-header-${index}`, new Vec3(6.4, 0.42, 0.38), new Vec3(0, 2.95, z), trim);
+    // Offset bulkheads force alternating left/right entries instead of a
+    // straight central corridor. Each opening is four metres wide.
+    const bulkheads = [
+        { z: 7, opening: -4 },
+        { z: -7, opening: 4 },
+        { z: -21, opening: -4 },
+        { z: -34, opening: 4 }
+    ];
+    for (const [index, bulkhead] of bulkheads.entries()) {
+        const leftEdge = bulkhead.opening - 2;
+        const rightEdge = bulkhead.opening + 2;
+        const leftWidth = leftEdge + 9;
+        const rightWidth = 9 - rightEdge;
+        if (leftWidth > 0.2) {
+            box(root, `bulkhead-${index}-left`, new Vec3(leftWidth, 3.2, 0.3),
+                new Vec3(-9 + leftWidth / 2, 1.4, bulkhead.z), wall);
+        }
+        if (rightWidth > 0.2) {
+            box(root, `bulkhead-${index}-right`, new Vec3(rightWidth, 3.2, 0.3),
+                new Vec3(rightEdge + rightWidth / 2, 1.4, bulkhead.z), wall);
+        }
+        box(root, `bulkhead-header-${index}`, new Vec3(4, 0.42, 0.38),
+            new Vec3(bulkhead.opening, 2.95, bulkhead.z), trim);
     }
+
+    // Cross-links between the side wings create loops and flank routes.
+    // The short wall segments leave doorways at opposite ends on alternating wings.
+    for (const [index, z] of [14, 0, -14, -28, -38].entries()) {
+        const westDoorAtNorth = index % 2 === 0;
+        const eastDoorAtNorth = !westDoorAtNorth;
+        if (!westDoorAtNorth) {
+            box(root, `west-wing-crosswall-${index}-north`, new Vec3(5.6, 3.1, 0.28),
+                new Vec3(-6.1, 1.35, z - 2.2), wall);
+        } else {
+            box(root, `west-wing-crosswall-${index}-south`, new Vec3(5.6, 3.1, 0.28),
+                new Vec3(-6.1, 1.35, z + 2.2), wall);
+        }
+        if (!eastDoorAtNorth) {
+            box(root, `east-wing-crosswall-${index}-north`, new Vec3(5.6, 3.1, 0.28),
+                new Vec3(6.1, 1.35, z - 2.2), wall);
+        } else {
+            box(root, `east-wing-crosswall-${index}-south`, new Vec3(5.6, 3.1, 0.28),
+                new Vec3(6.1, 1.35, z + 2.2), wall);
+        }
+    }
+
+    // A central service junction opens into both wings midway through the map.
+    box(root, 'service-junction-west-screen', new Vec3(2.8, 2.8, 0.3), new Vec3(-1.8, 1.2, -14), darkWall);
+    box(root, 'service-junction-east-screen', new Vec3(2.8, 2.8, 0.3), new Vec3(1.8, 1.2, -28), darkWall);
 
     // Administration: offset desk cover and structural columns.
     box(root, 'admin-counter', new Vec3(4.2, 1.05, 0.75), new Vec3(-5.5, 0.525, 1.2), cover);
