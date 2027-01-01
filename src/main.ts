@@ -1,5 +1,5 @@
 import {
-    AppBase, AppOptions, Asset, AssetListLoader, CameraComponentSystem, CollisionComponentSystem,
+    AnimComponentSystem, AppBase, AppOptions, Asset, AssetListLoader, CameraComponentSystem, CollisionComponentSystem,
     Color, ContainerHandler, Entity, FILLMODE_FILL_WINDOW, LightComponentSystem,
     RenderComponentSystem, RESOLUTION_AUTO, RigidBodyComponentSystem, ScriptComponentSystem,
     SHADOW_PCF5_32F, TextureHandler, TONEMAP_ACES2, Vec3, WasmModule, createGraphicsDevice
@@ -28,6 +28,15 @@ WasmModule.setConfig('Ammo', {
 });
 await new Promise<void>((resolve) => WasmModule.getInstance('Ammo', () => resolve()));
 
+// The K74A GLB uses KHR_draco_mesh_compression. Use the decoder build
+// matching the PlayCanvas 2.25 engine line before loading any GLB containers.
+WasmModule.setConfig('DracoDecoderModule', {
+    glueUrl: 'https://developer.playcanvas.com/assets/modules/draco/draco.wasm.js',
+    wasmUrl: 'https://developer.playcanvas.com/assets/modules/draco/draco.wasm.wasm',
+    fallbackUrl: 'https://developer.playcanvas.com/assets/modules/draco/draco.js'
+});
+await new Promise<void>((resolve) => WasmModule.getInstance('DracoDecoderModule', () => resolve()));
+
 const canvas = document.getElementById('application-canvas') as HTMLCanvasElement;
 canvas.tabIndex = 0;
 const device = await createGraphicsDevice(canvas);
@@ -37,7 +46,7 @@ const options = new AppOptions();
 options.graphicsDevice = device;
 options.componentSystems = [
     RenderComponentSystem, CameraComponentSystem, LightComponentSystem,
-    ScriptComponentSystem, CollisionComponentSystem, RigidBodyComponentSystem
+    ScriptComponentSystem, CollisionComponentSystem, RigidBodyComponentSystem, AnimComponentSystem
 ];
 options.resourceHandlers = [TextureHandler, ContainerHandler];
 
@@ -55,7 +64,11 @@ window.addEventListener('resize', resize);
 app.on('destroy', () => window.removeEventListener('resize', resize));
 
 const level = new Asset('level', 'container', { url: LEVEL_URL });
-await new Promise<void>((resolve) => new AssetListLoader([level], app.assets).load(() => resolve()));
+const weaponAsset = new Asset('K74A Rifle', 'container', { url: './assets/K74A_Rifle.glb' });
+await new Promise<void>((resolve) => new AssetListLoader([level, weaponAsset], app.assets).load(() => resolve()));
+if (!weaponAsset.resource) {
+    throw new Error('K74A rifle failed to load. Place K74A_Rifle.glb in public/assets/.');
+}
 
 const sun = new Entity('sun');
 sun.addComponent('light', {
@@ -96,7 +109,7 @@ cameraPivot.addChild(camera);
 const playerRig = createPlayerRig(player, camera);
 const weaponAudio = new WeaponAudio();
 const bulletImpacts = new BulletImpacts(app.root);
-const weaponViewModel = new WeaponViewModel(camera);
+const weaponViewModel = new WeaponViewModel(camera, weaponAsset);
 const muzzleEffects = new MuzzleEffects(camera, app.root);
 const shellCasings = new ShellCasings(app.root);
 let recoilPitch = 0;
