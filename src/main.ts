@@ -8,13 +8,14 @@ import { ProceduralSky } from 'playcanvas/scripts/esm/sky/procedural-sky.mjs';
 
 import { WeaponAudio } from './game/audio';
 import { BulletImpacts } from './game/bullet-impacts';
-import { MuzzleEffects } from './game/muzzle-effects';
 import { CombatSystem } from './game/combat';
 import { createEnvironment } from './game/environment';
+import { MuzzleEffects } from './game/muzzle-effects';
 import { createPlayerRig } from './game/player';
 import { GameState } from './game/state';
-import { WeaponViewModel } from './game/weapon-viewmodel';
 import { DEFAULT_WEAPON, WeaponSystem } from './game/weapon';
+import { WeaponViewModel } from './game/weapon-viewmodel';
+import { ShellCasings } from './game/shell-casings';
 import './game.css';
 import './starter.css';
 
@@ -97,6 +98,7 @@ const weaponAudio = new WeaponAudio();
 const bulletImpacts = new BulletImpacts(app.root);
 const weaponViewModel = new WeaponViewModel(camera);
 const muzzleEffects = new MuzzleEffects(camera, app.root);
+const shellCasings = new ShellCasings(app.root);
 let recoilPitch = 0;
 let recoilYaw = 0;
 let recoilDirection = 1;
@@ -129,7 +131,7 @@ const unsubscribeState = gameState.subscribe(({ phase, mission }) => {
     const messages = {
         booting: ['INITIALISING', 'Loading BLACKSITE', 'Preparing the environment...'],
         ready: ['READY', 'OPERATION ZERO', 'Click to capture mouse and deploy. WASD / arrows move · Shift sprint · Space jump'],
-        playing: ['LIVE', 'BLACKSITE', 'WASD / arrows move · Shift sprint · Space jump · R reload · Esc pause'],
+        playing: ['LIVE', 'BLACKSITE', 'WASD / arrows move · Shift sprint · Space jump · R reload · V inspect · Esc pause'],
         paused: ['PAUSED', 'Deployment paused', 'Click the game area to recapture the mouse and resume.'],
         blocked: ['INPUT BLOCKED', 'Mouse capture unavailable', 'Your browser did not grant mouse capture. Click the game area to retry.']
     } as const;
@@ -173,6 +175,7 @@ canvas.addEventListener('pointerdown', (event) => {
     weaponAudio.playShot();
     weaponViewModel.fire();
     muzzleEffects.fire();
+    shellCasings.eject(camera);
     // Apply recoil to a parent pivot so the first-person controller can keep
     // owning the camera's normal pitch without fighting the weapon kick.
     recoilPitch = Math.min(recoilPitch + 1.15, 5.5);
@@ -230,6 +233,7 @@ const onKeyDown = (event: KeyboardEvent) => {
     if (gameState.current !== 'playing') return;
 
     if (event.code === 'Space') event.preventDefault();
+    if (event.code === 'KeyV' && !event.repeat) weaponViewModel.inspect();
     if (event.code === 'KeyR' && !event.repeat && weapon.reload()) {
         weaponAudio.playReload();
         weaponViewModel.reload();
@@ -242,6 +246,7 @@ app.on('update', (dt) => {
     const now = performance.now();
     bulletImpacts.update(dt);
     muzzleEffects.update(dt);
+    shellCasings.update(dt);
     weaponViewModel.update(dt);
     weapon.update();
     environment.update(now);
@@ -259,6 +264,7 @@ app.on('destroy', () => {
     weaponAudio.destroy();
     weaponViewModel.destroy();
     muzzleEffects.destroy();
+    shellCasings.destroy();
     bulletImpacts.destroy();
     environment.root.destroy();
     window.removeEventListener('keydown', onKeyDown);
