@@ -187,11 +187,11 @@ canvas.addEventListener('pointerdown', (event) => {
     recoilYaw = Math.max(-1.2, Math.min(1.2, recoilYaw + 0.28 * recoilDirection));
     recoilDirection *= -1;
 
-    const start = camera.getPosition().clone();
-    const end = start.clone().add(camera.forward.clone().mulScalar(80));
+    const rayStart = camera.getPosition().clone();
+    const end = rayStart.clone().add(camera.forward.clone().mulScalar(80));
     // The five diamond collectibles are separate orb-* entities in the
     // starter GLB. Their own tagged colliders are the only accepted hit targets.
-    const hits = rigidbodySystem.raycastAll(start, end, { sort: true });
+    const hits = rigidbodySystem.raycastAll(rayStart, end, { sort: true });
     const hit = hits.find((candidate) => candidate.entity !== player);
     if (hit) {
         bulletImpacts.emit(hit.point, hit.normal);
