@@ -15,11 +15,12 @@ export function createPlayerRig(player: Entity, camera: Entity): PlayerRig {
         player.script!.create(FirstPersonController, {
             properties: {
                 camera,
-                // The controller remains responsible for pointer-locked camera look.
-                // Keyboard movement and jumping are handled through AppBase#keyboard.
-                speedGround: 0,
-                speedAir: 0,
-                jumpForce: 0
+                // PlayCanvas's controller handles keyboard movement, sprint and jump.
+                // It reads input from the focused, pointer-locked game canvas.
+                speedGround: 50,
+                speedAir: 5,
+                sprintMult: 1.5,
+                jumpForce: 650
             }
         });
     };
