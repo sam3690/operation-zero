@@ -27,7 +27,7 @@ export class ShellCasings {
         const up = camera.up.clone();
         const forward = camera.forward.clone();
         const position = camera.getPosition().clone()
-            .add(right.clone().mulScalar(0.17))
+            .add(right.clone().mulScalar(0.11))
             .add(up.clone().mulScalar(-0.075))
             .add(forward.clone().mulScalar(0.13));
 
@@ -40,7 +40,7 @@ export class ShellCasings {
 
         this.casings.push({
             entity: casing,
-            velocity: right.mulScalar(1.45 + Math.random() * 0.7)
+            velocity: right.mulScalar(0.72 + Math.random() * 0.28)
                 .add(up.mulScalar(0.9 + Math.random() * 0.6))
                 .add(forward.mulScalar((Math.random() - 0.5) * 0.55)),
             rotation: casing.getEulerAngles().clone(),
