@@ -52,9 +52,9 @@ export class WeaponSystem {
         return true;
     }
 
-    reload(now = performance.now()): boolean {
+    reload(durationMs = this.config.reloadDurationMs, now = performance.now()): boolean {
         if (this.reloading || this.magazine === this.config.magazineSize || this.reserve <= 0) return false;
-        this.reloadEndsAt = now + this.config.reloadDurationMs;
+        this.reloadEndsAt = now + durationMs;
         this.emit();
         return true;
     }
