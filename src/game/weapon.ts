@@ -28,8 +28,10 @@ export class WeaponSystem {
     private lastShotAt = Number.NEGATIVE_INFINITY;
     private reloadEndsAt = 0;
     private readonly listeners = new Set<(snapshot: WeaponSnapshot) => void>();
+    private readonly config: WeaponConfig;
 
-    constructor(private readonly config: WeaponConfig = DEFAULT_WEAPON) {
+    constructor(config: WeaponConfig = DEFAULT_WEAPON) {
+        this.config = config;
         this.magazine = config.magazineSize;
         this.reserve = config.reserve;
     }
