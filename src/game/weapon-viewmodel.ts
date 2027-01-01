@@ -1,5 +1,4 @@
-import { Asset, Entity } from 'playcanvas';
-import type { ContainerResource } from 'playcanvas';
+import type { Asset, ContainerResource, Entity } from 'playcanvas';
 
 /**
  * First-person K74A viewmodel.
@@ -9,7 +8,7 @@ import type { ContainerResource } from 'playcanvas';
  */
 export class WeaponViewModel {
     private readonly root: Entity;
-    private readonly layer: NonNullable<Entity['anim']>['baseLayer'];
+    private readonly layer: NonNullable<NonNullable<Entity['anim']>['baseLayer']>;
     private readonly clips = new Map<string, number>();
     private actionRemaining = 0;
     private currentAction: string | null = null;
