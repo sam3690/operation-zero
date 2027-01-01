@@ -33,3 +33,20 @@ p { color: #a5b0ba; font-size: 13px; line-height: 1.65; }
 .mobile-hint { position: absolute; bottom: 5px; left: 50%; translate: -50% 0; color: #64717c; font-size: 9px; white-space: nowrap; }
 .card:not([hidden]) ~ .crosshair { display: none; }
 @media (max-width: 650px) { .hud { padding: 14px; } .mission { display: none; } .bottombar { left: 14px; right: 14px; bottom: 18px; } .weapon-readout { gap: 10px; padding: 10px; } .weapon-readout .ammo { font-size: 15px; } .mobile-hint { display: none; } }
+
+.hit-feedback {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    color: #f2d59d;
+    font: 700 28px/1 ui-monospace, monospace;
+    opacity: 0;
+    scale: 0.7;
+    text-shadow: 0 0 9px #e4a24b;
+    transition: opacity 70ms ease, scale 70ms ease;
+}
+.hit-feedback.visible {
+    opacity: 1;
+    scale: 1;
+}
