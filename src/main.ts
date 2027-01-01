@@ -11,6 +11,7 @@ import { BulletImpacts } from './game/bullet-impacts';
 import { CombatSystem } from './game/combat';
 import { createEnvironment } from './game/environment';
 import { MuzzleEffects } from './game/muzzle-effects';
+import { ShellCasings } from './game/shell-casings';
 import { createPlayerRig } from './game/player';
 import { GameState } from './game/state';
 import { DEFAULT_WEAPON, WeaponSystem } from './game/weapon';
@@ -113,6 +114,9 @@ const weaponAudio = new WeaponAudio();
 const bulletImpacts = new BulletImpacts(app.root);
 const weaponViewModel = new WeaponViewModel(camera, weaponAsset);
 const muzzleEffects = new MuzzleEffects(camera, app.root);
+// Temporary brass casing fallback: restore one independent casing per shot
+// while the original GLB's ejected-casing mesh is being identified. 
+const shellCasings = new ShellCasings(app.root);
 let recoilPitch = 0;
 let recoilYaw = 0;
 let recoilDirection = 1;
@@ -189,6 +193,7 @@ canvas.addEventListener('pointerdown', (event) => {
     weaponAudio.playShot();
     weaponViewModel.fire();
     muzzleEffects.fire();
+    shellCasings.eject(camera);
     // Apply recoil to a parent pivot so the first-person controller can keep
     // owning the camera's normal pitch without fighting the weapon kick.
     recoilPitch = Math.min(recoilPitch + 1.15, 5.5);
@@ -263,6 +268,7 @@ app.on('update', (dt) => {
     const now = performance.now();
     bulletImpacts.update(dt);
     muzzleEffects.update(dt);
+    shellCasings.update(dt);
     weaponViewModel.update(dt);
     weapon.update();
     environment.update(now);
@@ -280,6 +286,7 @@ app.on('destroy', () => {
     weaponAudio.destroy();
     weaponViewModel.destroy();
     muzzleEffects.destroy();
+    shellCasings.destroy();
     bulletImpacts.destroy();
     environment.root.destroy();
     window.removeEventListener('keydown', onKeyDown);
