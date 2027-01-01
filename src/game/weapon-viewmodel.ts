@@ -8,6 +8,7 @@ export class WeaponViewModel {
     private readonly root: Entity;
     private readonly layer: NonNullable<NonNullable<Entity['anim']>['baseLayer']>;
     private readonly magazines: [MagazineProp, MagazineProp];
+    private readonly baseWeaponPosition: Vec3;
     private activeMagazine = 0;
     private pendingMagazine = 1;
     private actionRemaining = 0;
@@ -24,6 +25,7 @@ export class WeaponViewModel {
         this.root = container.instantiateRenderEntity();
         this.root.name = 'K74A first-person weapon';
         this.setWeaponTransform(this.root);
+        this.baseWeaponPosition = this.root.getLocalPosition().clone();
         camera.addChild(this.root);
 
         this.root.addComponent('anim', { activate: true });
@@ -156,56 +158,62 @@ export class WeaponViewModel {
         const newMagazine = this.magazines[this.pendingMagazine];
         const t = this.magazineSwapElapsed;
 
-        // Give the rifle a quick rightward roll to expose the magwell.
-        // The loose magazine is a separate camera-space prop, so it does
-        // not follow the rifle once it is released.
-        const twistIn = easeOut(clamp(t / 0.18));
-        const twistOut = easeInOut(clamp((t - 0.38) / 0.52));
-        const weaponRoll = 24 * twistIn * (1 - twistOut);
-        this.root.setLocalEulerAngles(0, 90, weaponRoll);
+        // A sharp, short rightward rifle whip exposes the magwell. The
+        // weapon translates with the twist, then quickly settles back.
+        const whip = easeOut(clamp(t / 0.075));
+        const settle = easeInOut(clamp((t - 0.075) / 0.30));
+        const impulse = whip * (1 - settle);
+        this.root.setLocalEulerAngles(0, 90, 0 + 52 * impulse);
+        this.root.setLocalPosition(
+            this.baseWeaponPosition.x + 0.20 * impulse,
+            this.baseWeaponPosition.y - 0.035 * impulse,
+            this.baseWeaponPosition.z
+        );
 
-        // Pull the empty mag a short distance out of the receiver, then
-        // fling it left and down. Start moving immediately so it never
-        // vanishes or appears to teleport when reload begins.
-        const extraction = easeOut(clamp(t / 0.30));
-        const flight = easeInOut(clamp((t - 0.20) / 0.82));
+        // The empty magazine detaches immediately from the magwell, then
+        // receives a strong leftward throw opposite the rifle's right twist.
+        // It remains a separate camera-space object throughout the flight.
+        const extraction = easeOut(clamp(t / 0.11));
+        const flight = easeOut(clamp((t - 0.055) / 0.42));
+        const flightTime = Math.max(0, t - 0.055);
         oldMagazine.root.setLocalPosition(
-            oldMagazine.baseRootPosition.x - 0.08 - 0.92 * flight,
-            oldMagazine.baseRootPosition.y - 0.20 * extraction - 1.10 * flight,
-            oldMagazine.baseRootPosition.z + 0.10 + 0.28 * flight
+            oldMagazine.baseRootPosition.x - 0.10 * extraction - 1.42 * flight,
+            oldMagazine.baseRootPosition.y - 0.12 * extraction - 0.78 * flight - 0.42 * flightTime * flightTime,
+            oldMagazine.baseRootPosition.z + 0.08 + 0.34 * flight
         );
         oldMagazine.root.setLocalEulerAngles(
-            12 + 142 * flight,
-            90 - 52 * flight,
-            -8 - 96 * flight
+            18 + 210 * flight,
+            90 - 85 * flight,
+            -12 - 145 * flight
         );
 
-        // Keep the empty magazine visible while it travels out of frame.
-        if (t >= 1.18 && oldMagazine.visible) {
+        // Let the magazine travel well clear of the weapon before hiding it.
+        if (t >= 0.92 && oldMagazine.visible) {
             this.setMagazineVisible(oldMagazine, false);
         }
 
-        // Draw the loaded spare from low/right, turn it into alignment,
-        // and seat it only after the old magazine has cleared the weapon.
-        const draw = easeOut(clamp((t - 1.22) / 0.92));
-        if (t >= 1.22 && !newMagazine.visible) {
+        // Draw the loaded spare after the ejection, from low/right, and
+        // rotate it into the magwell as the rifle settles.
+        const draw = easeOut(clamp((t - 1.02) / 0.86));
+        if (t >= 1.02 && !newMagazine.visible) {
             this.setMagazineVisible(newMagazine, true);
         }
         const drawOffset = 1 - draw;
         newMagazine.root.setLocalPosition(
-            newMagazine.baseRootPosition.x + 0.54 * drawOffset,
-            newMagazine.baseRootPosition.y - 0.92 * drawOffset,
-            newMagazine.baseRootPosition.z + 0.38 * drawOffset
+            newMagazine.baseRootPosition.x + 0.48 * drawOffset,
+            newMagazine.baseRootPosition.y - 0.86 * drawOffset,
+            newMagazine.baseRootPosition.z + 0.34 * drawOffset
         );
         newMagazine.root.setLocalEulerAngles(
-            24 * drawOffset,
-            90 + 18 * drawOffset,
-            -28 * drawOffset
+            30 * drawOffset,
+            90 + 22 * drawOffset,
+            -34 * drawOffset
         );
 
         if (t >= 2.22) {
             newMagazine.root.setLocalPosition(newMagazine.baseRootPosition);
             newMagazine.root.setLocalEulerAngles(0, 90, 0);
+            this.root.setLocalPosition(this.baseWeaponPosition);
             this.root.setLocalEulerAngles(0, 90, 0);
             this.activeMagazine = this.pendingMagazine;
             this.magazineSwapElapsed = -1;
