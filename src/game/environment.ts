@@ -127,12 +127,6 @@ export function createEnvironment(parent: Entity): EnvironmentInstance {
         }
         box(root, `bulkhead-header-${index}`, new Vec3(3.6, 0.42, 0.38),
             new Vec3(bulkhead.center, 2.95, bulkhead.z), trim);
-        // Short reinforced jambs make the narrower side passages readable
-        // without closing them or creating a full-height choke point.
-        for (const [sideIndex, x] of [-6.7, 6.7].entries()) {
-            box(root, `bulkhead-${index}-${sideIndex === 0 ? 'west' : 'east'}-jamb`,
-                new Vec3(0.22, 2.5, 0.55), new Vec3(x, 1.25, bulkhead.z), darkWall);
-        }
     }
 
     // Alternating low barricades sit just beyond selected doorways. They break
