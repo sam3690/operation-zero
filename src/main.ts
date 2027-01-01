@@ -12,10 +12,10 @@ import { CombatSystem } from './game/combat';
 import { createEnvironment } from './game/environment';
 import { MuzzleEffects } from './game/muzzle-effects';
 import { createPlayerRig } from './game/player';
+import { ShellCasings } from './game/shell-casings';
 import { GameState } from './game/state';
 import { DEFAULT_WEAPON, WeaponSystem } from './game/weapon';
 import { WeaponViewModel } from './game/weapon-viewmodel';
-import { ShellCasings } from './game/shell-casings';
 import './game.css';
 import './starter.css';
 
