@@ -1,4 +1,5 @@
 import { Color, Entity, StandardMaterial, Vec3 } from 'playcanvas';
+
 import { CombatTarget } from './combat';
 
 export type TrainingDummy = {
