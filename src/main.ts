@@ -68,7 +68,12 @@ if (!weaponAsset.resource) {
     throw new Error('K74A rifle failed to load. Place K74A_Rifle.glb in public/assets/.');
 }
 
+// The procedural sky is a background, not ambient illumination. Give the
+// greybox a real ambient contribution so unlit-facing surfaces remain readable.
+app.scene.ambientLight = new Color().fromString('#78828d');
+
 const sun = new Entity('sun');
+sun.setEulerAngles(48, 32, 0);
 sun.addComponent('light', {
     type: 'directional', intensity: 1.15, castShadows: true, shadowDistance: 45,
     numCascades: 4, shadowResolution: 2048, shadowType: SHADOW_PCF5_32F,
