@@ -23,6 +23,7 @@ WasmModule.setConfig('Ammo', {
 await new Promise<void>((resolve) => WasmModule.getInstance('Ammo', () => resolve()));
 
 const canvas = document.getElementById('application-canvas') as HTMLCanvasElement;
+canvas.tabIndex = 0;
 const device = await createGraphicsDevice(canvas);
 device.maxPixelRatio = Math.min(window.devicePixelRatio, 2);
 
@@ -109,10 +110,10 @@ const unsubscribeState = gameState.subscribe(({ phase, mission }) => {
     hud.mission.textContent = mission;
     const messages = {
         booting: ['INITIALISING', 'Loading BLACKSITE', 'Preparing the environment...'],
-        ready: ['READY', 'OPERATION ZERO', 'Click to deploy. WASD move · Mouse aim · Shift sprint · Space jump'],
-        playing: ['LIVE', 'BLACKSITE', 'R reload · Left click fire · Escape pause'],
-        paused: ['PAUSED', 'Deployment paused', 'Click to resume.'],
-        blocked: ['INPUT BLOCKED', 'Mouse capture unavailable', 'Click the game area to retry mouse capture.']
+        ready: ['READY', 'OPERATION ZERO', 'Click to capture mouse and deploy. WASD / arrows move · Shift sprint · Space jump'],
+        playing: ['LIVE', 'BLACKSITE', 'WASD / arrows move · Shift sprint · Space jump · R reload · Esc pause'],
+        paused: ['PAUSED', 'Deployment paused', 'Click the game area to recapture the mouse and resume.'],
+        blocked: ['INPUT BLOCKED', 'Mouse capture unavailable', 'Your browser did not grant mouse capture. Click the game area to retry.']
     } as const;
     const message = messages[phase];
     renderState(message[0], message[1], message[2]);
@@ -123,31 +124,64 @@ const unsubscribeWeapon = weapon.subscribe(({ name, magazine, reserve, reloading
 });
 
 let wasLocked = false;
-const start = () => {
-    if (gameState.current === 'ready' || gameState.current === 'paused' || gameState.current === 'blocked') {
-        gameState.transition('playing');
-        if (matchMedia('(pointer:fine)').matches) canvas.requestPointerLock();
+const requestMouseCapture = () => {
+    try {
+        void canvas.requestPointerLock().catch(() => {
+            if (gameState.current !== 'blocked') gameState.transition('blocked');
+        });
+    } catch {
+        if (gameState.current !== 'blocked') gameState.transition('blocked');
     }
 };
-canvas.addEventListener('pointerdown', (event) => {
-    if (event.button === 0 && gameState.current !== 'playing') {
-        start();
+
+const start = (event: PointerEvent) => {
+    if (gameState.current !== 'ready' && gameState.current !== 'paused' && gameState.current !== 'blocked') return;
+
+    if (event.pointerType === 'touch') {
+        gameState.transition('playing');
         return;
     }
-    if (event.button === 0 && gameState.current === 'playing') weapon.fire();
+
+    // The built-in PlayCanvas desktop controller intentionally reads keyboard and
+    // mouse input only while this canvas owns pointer lock.
+    requestMouseCapture();
+};
+
+canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    if (gameState.current !== 'playing') {
+        start(event);
+        return;
+    }
+    weapon.fire();
 });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+
 document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
-    if (wasLocked && !locked && gameState.current === 'playing') gameState.transition('paused');
-    wasLocked = locked;
+
+    if (locked) {
+        wasLocked = true;
+        if (gameState.current === 'ready' || gameState.current === 'paused' || gameState.current === 'blocked') {
+            gameState.transition('playing');
+        }
+        return;
+    }
+
+    if (wasLocked && gameState.current === 'playing') gameState.transition('paused');
+    wasLocked = false;
 });
+
 document.addEventListener('pointerlockerror', () => {
-    if (gameState.current === 'playing') gameState.transition('blocked');
+    if (gameState.current === 'ready' || gameState.current === 'playing' || gameState.current === 'paused') {
+        gameState.transition('blocked');
+    }
 });
+
 document.addEventListener('visibilitychange', () => {
     if (document.hidden && gameState.current === 'playing') gameState.transition('paused');
 });
+
 const onKeyDown = (event: KeyboardEvent) => {
     if (event.code === 'KeyR' && gameState.current === 'playing') weapon.reload();
     if (event.code === 'Escape' && gameState.current === 'playing') gameState.transition('paused');
