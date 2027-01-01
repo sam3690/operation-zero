@@ -49,7 +49,7 @@ export class WeaponViewModel {
             throw new Error('PlayCanvas did not create the K74A animation base layer.');
         }
 
-        const requiredClips = ['Idle', 'Fire_Single', 'Reload', 'Inspect'];
+        const requiredClips = ['Idle', 'Fire_Single', 'Reload', 'Reload_Empty', 'Inspect'];
         const missing = requiredClips.filter((name) => !this.clips.has(name));
         if (missing.length > 0) {
             throw new Error(`K74A rifle is missing required animation clips: ${missing.join(', ')}`);
@@ -63,8 +63,17 @@ export class WeaponViewModel {
         this.playOneShot('Fire_Single');
     }
 
-    reload(): void {
-        this.playOneShot('Reload');
+    reload(empty: boolean): void {
+        this.playOneShot(empty ? 'Reload_Empty' : 'Reload');
+    }
+
+    reloadDurationMs(empty: boolean): number {
+        const clip = empty ? 'Reload_Empty' : 'Reload';
+        const duration = this.clips.get(clip);
+        if (duration === undefined) {
+            throw new Error(`K74A animation clip "${clip}" was not loaded.`);
+        }
+        return duration * 1000;
     }
 
     inspect(): boolean {
