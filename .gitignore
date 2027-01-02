@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Licensed third-party model: keep raw asset files out of source control.
+/public/assets/K74A_Rifle.glb
