@@ -43,3 +43,27 @@ and close-up detail in Blender and in the browser before approving it for the ma
 
 Do not replace the current BLACKSITE environment with this prototype until the
 assets have been visually reviewed and collision / scale have been checked.
+
+
+## Automated visual QA
+
+After generating the prototype, render it locally without opening Blender's UI:
+
+```bash
+blender --background tools/blender/output/blacksite_asset_prototype.blend --python tools/blender/blacksite_asset_visual_qa.py
+```
+
+The QA script writes to `tools/blender/output/visual_qa/`:
+
+- `index.html`: local contact sheet of all renders
+- `00_asset_lineup.png`: all four assets at their relative scale
+- One independent studio render per asset
+- `asset_report.json`: mesh counts, approximate dimensions, material names, and packed-image status
+
+Open the contact sheet with:
+
+```bash
+xdg-open tools/blender/output/visual_qa/index.html
+```
+
+The script adds temporary studio lighting, a floor, and cameras in memory only. It does not save changes to the source .blend file. The renders are for visual review; they do not prove that the GLB looks identical in PlayCanvas. Perform a separate in-engine check before approving assets for map integration.
