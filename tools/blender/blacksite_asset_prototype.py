@@ -128,7 +128,6 @@ def bevel(obj, width=0.025, segments=3):
     mod = obj.modifiers.new("Machined edge radii", "BEVEL")
     mod.width = width
     mod.segments = segments
-    mod.affect = "EDGES"
     obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
