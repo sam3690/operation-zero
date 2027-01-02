@@ -164,6 +164,7 @@ def cylinder(name, location, radius, depth, material, root, collection, rotation
 
 def create_security_door(collection, mats):
     root = root_empty("ASSET | reinforced security door | 2.4m", collection)
+    root.location = (-4.2, 0, 0)
     # Architectural frame and deep reveal.
     cube("Door | left concrete reveal", (-1.18, 0, 1.48), (0.24, 0.52, 3.02), mats["concrete"], root, collection, 0.035)
     cube("Door | right concrete reveal", (1.18, 0, 1.48), (0.24, 0.52, 3.02), mats["concrete"], root, collection, 0.035)
@@ -187,7 +188,6 @@ def create_security_door(collection, mats):
     for x in (-0.88, 0.88):
         for z in (0.38, 0.82, 2.10, 2.54):
             cylinder("Door | frame fixing", (x, -0.54, z), 0.022, 0.018, mats["steel"], root, collection, (math.pi / 2, 0, 0), 12)
-    root.location = (-4.2, 0, 0)
     return root
 
 
@@ -223,6 +223,7 @@ def create_electrical_cabinet(collection, mats):
 
 def create_wall_module(collection, mats):
     root = root_empty("ASSET | modular reinforced concrete wall | 6m", collection)
+    root.location = (4.5, 0, 0)
     cube("Wall | structural concrete body", (0, 0, 1.60), (6.0, 0.48, 3.20), mats["concrete"], root, collection, 0.045)
     # Cast-in vertical pilasters and cap beam.
     for x in (-2.82, 2.82):
@@ -241,7 +242,6 @@ def create_wall_module(collection, mats):
     # Ochre safety stripe and low bumper.
     cube("Wall | safety stripe", (-0.65, -0.255, 0.42), (3.70, 0.025, 0.12), mats["safety"], root, collection, 0.006)
     cube("Wall | base bumper", (0, -0.285, 0.14), (5.72, 0.12, 0.18), mats["rubber"], root, collection, 0.015)
-    root.location = (4.5, 0, 0)
     return root
 
 
