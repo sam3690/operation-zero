@@ -90,8 +90,28 @@ def make_studio(center, floor_z, span):
 
 def configure_render():
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
-    scene.eevee.taa_render_samples = 64
+
+    # Blender 4.x and 5.x expose different Eevee identifiers. Resolve the
+    # installed engine from Blender's RNA enum instead of hard-coding one.
+    engine_items = scene.render.bl_rna.properties["engine"].enum_items
+    available_engines = {item.identifier for item in engine_items}
+    preferred_engines = ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE", "CYCLES")
+    selected_engine = next((engine for engine in preferred_engines if engine in available_engines), None)
+    if selected_engine is None:
+        raise RuntimeError(
+            "No supported render engine found. Available engines: "
+            + ", ".join(sorted(available_engines))
+        )
+    scene.render.engine = selected_engine
+    print("QA_RENDER_ENGINE:", selected_engine)
+
+    # Eevee's sample property name can vary across Blender releases.
+    eevee_settings = getattr(scene, "eevee", None)
+    if eevee_settings is not None:
+        for sample_property in ("taa_render_samples", "taa_samples"):
+            if hasattr(eevee_settings, sample_property):
+                setattr(eevee_settings, sample_property, 64)
+                break
     scene.render.resolution_x, scene.render.resolution_y = RESOLUTION
     scene.render.resolution_percentage = RENDER_SCALE
     scene.render.image_settings.file_format = "PNG"
